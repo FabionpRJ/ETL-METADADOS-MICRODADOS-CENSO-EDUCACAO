@@ -196,6 +196,7 @@ def _argumento_perfil(parser: argparse.ArgumentParser) -> None:
 
 
 def criar_parser() -> argparse.ArgumentParser:
+    """O `argparse` com todos os subcomandos."""
     parser = argparse.ArgumentParser(prog="python -m censo_etl",
                                      description="ETL de metadados do Censo Escolar (INEP).")
     sub = parser.add_subparsers(dest="comando", required=True)
@@ -252,6 +253,7 @@ def criar_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Ponto de entrada da CLI; converte `EntradaInvalida` em código de saída."""
     args = criar_parser().parse_args(argv)
     registrar_saida(logging.StreamHandler(sys.stdout))
     try:

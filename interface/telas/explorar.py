@@ -197,6 +197,7 @@ def _previa_html(s: Sessao) -> None:
 
 
 def tela() -> None:
+    """Desenha a página Explorar resultado."""
     s = sessao()
     tema.cabecalho("Explorar resultado",
                    "Confira o que cada fonte acrescentou a cada variável e revise os casamentos por "

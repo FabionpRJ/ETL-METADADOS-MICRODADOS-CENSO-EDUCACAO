@@ -29,6 +29,7 @@ from censo_etl.saidas.metadata_editor import (
 
 @dataclass
 class QualidadeTabela:
+    """Quantas variáveis de uma tabela receberam cada metadado semântico."""
     chave: str
     rotulo: str
     fid: str
@@ -46,6 +47,7 @@ class QualidadeTabela:
 
 
 def qualidade(resultado: ResultadoExecucao) -> list[QualidadeTabela]:
+    """Indicadores por tabela de um processamento."""
     saida = []
     for r in resultado.tabelas:
         caderno = [e.caderno or {} for e in r.enriquecimento.values()]

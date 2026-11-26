@@ -46,6 +46,7 @@ def padrao() -> Configuracao:
 
 
 def ativa() -> Configuracao:
+    """A configuração em uso neste contexto (a padrão, se ninguém fez `usar`)."""
     return _ATIVA.get() or padrao()
 
 

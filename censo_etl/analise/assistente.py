@@ -64,6 +64,7 @@ MANTER = "manter"
 
 @dataclass
 class Opcao:
+    """Uma resposta possível para uma pendência, com o pedaço de perfil que ela gera."""
     id: str
     rotulo: str
     perfil: dict = field(default_factory=dict)   # pedaço de perfil; {} = não muda nada
@@ -71,6 +72,7 @@ class Opcao:
 
 @dataclass
 class Pendencia:
+    """Algo que o ETL estranhou no pacote, com as opções e a sugestão."""
     id: str
     tipo: str
     titulo: str
@@ -84,6 +86,7 @@ class Pendencia:
 
 @dataclass
 class DiagnosticoEdicao:
+    """Pendências e avisos de um pacote, e o que é preciso para montar o perfil."""
     ano: str | None
     pendencias: list[Pendencia] = field(default_factory=list)
     # O que o assistente não resolve por perfil, mas quem processa precisa saber.

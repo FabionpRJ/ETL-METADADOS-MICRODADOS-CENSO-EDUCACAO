@@ -10,6 +10,7 @@ from censo_etl.configuracao import ativa
 
 
 def decimais(tipo: str, nome: str) -> int:
+    """Casas decimais de uma variável numérica (0 se não configurada)."""
     if tipo != "Num":
         return 0
     return ativa().formato.decimais.get(str(nome).upper(), 0)

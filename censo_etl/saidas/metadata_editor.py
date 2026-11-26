@@ -94,6 +94,7 @@ def opcoes_estatisticas(var: Variavel) -> dict:
 
 
 def formato_declarado(var: Variavel) -> dict:
+    """`var_format` da variável: `A{n}` para texto e data, `F{w}.{d}` para número."""
     if var.tipo in ("Char", "Data"):
         return {
             "type": "character", "schema": "other", "readstat_type": "string",
@@ -119,6 +120,7 @@ def montar_variavel(
     ano_dicionario: str | None,
     extra: EnriquecimentoVariavel | None = None,
 ) -> dict:
+    """Os 35 campos de uma variável, na ordem do Metadata Editor."""
     extra = extra or EnriquecimentoVariavel()
     caderno = extra.caderno or {}
     _, especiais = separar_codigos_especiais(var.rotulos_valor)
@@ -198,6 +200,7 @@ def montar_payload(
     ano: str | None,
     enriquecimento: dict[str, EnriquecimentoVariavel],
 ) -> dict:
+    """O JSON inteiro de uma tabela (`datafile` + `variables`), em memória."""
     fid = fid_da_tabela(tabela)
     # O universo segue o ano do DICIONÁRIO, não o ano que nomeia a saída (D5).
     universo = universo_publicacao(tabela.ano_dicionario or ano)
@@ -216,6 +219,7 @@ def serializar_json(payload: dict) -> bytes:
 
 
 def nome_json(tabela: TabelaDicionario, ano: str | None) -> str:
+    """Nome do arquivo JSON da tabela na convenção de saída."""
     return nome_saida_json(tabela.chave, ano, tabela.base_saida)
 
 
@@ -225,6 +229,7 @@ def gravar_json(
     ano: str | None,
     enriquecimento: dict[str, EnriquecimentoVariavel],
 ) -> Path:
+    """Grava o JSON da tabela em `pasta_saida` e devolve o caminho."""
     pasta_saida.mkdir(parents=True, exist_ok=True)
     caminho = pasta_saida / nome_json(tabela, ano)
     caminho.write_bytes(serializar_json(montar_payload(tabela, ano, enriquecimento)))

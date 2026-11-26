@@ -108,6 +108,7 @@ def _pos_graduacao(tabelas: list, estado: dict) -> Linhas:
 
 @dataclass(frozen=True)
 class Quadro:
+    """Um quadro de referência: cabeçalho que o localiza e leitor das linhas."""
     id: str
     titulo: str
     cols: tuple[str, ...]
@@ -136,6 +137,7 @@ QUADROS: tuple[Quadro, ...] = (
 
 
 def extrair_quadros(caminho_pdf: Path) -> list[dict]:
+    """Os seis quadros de referência do anexo do Caderno."""
     import pdfplumber
 
     paginas: dict[str, list] = {q.id: [] for q in QUADROS}

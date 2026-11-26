@@ -63,6 +63,7 @@ def ler(caminho: Path, impressao: str):
 
 
 def gravar(caminho: Path, impressao: str, dados) -> None:
+    """Grava `dados` com a impressão digital no formato do cache."""
     caminho.parent.mkdir(parents=True, exist_ok=True)
     with open(caminho, "w", encoding="utf-8") as fh:
         json.dump({"_fingerprint": impressao, "dados": dados}, fh, ensure_ascii=False, indent=2)

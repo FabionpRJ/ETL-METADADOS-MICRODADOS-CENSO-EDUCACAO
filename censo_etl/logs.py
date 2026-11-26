@@ -7,6 +7,7 @@ _ETIQUETA = {logging.WARNING: "[aviso] ", logging.ERROR: "[erro] ", logging.CRIT
 
 
 class FormatoEtiquetado(logging.Formatter):
+    """Formatter que prefixa avisos com `[aviso]` e erros com `[erro]`."""
     def format(self, record: logging.LogRecord) -> str:
         return _ETIQUETA.get(record.levelno, "") + record.getMessage()
 
@@ -21,4 +22,5 @@ def registrar_saida(handler: logging.Handler, nivel: int = logging.INFO) -> logg
 
 
 def remover_saida(handler: logging.Handler) -> None:
+    """Desliga o handler do logger do pacote."""
     logging.getLogger("censo_etl").removeHandler(handler)

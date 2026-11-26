@@ -27,6 +27,7 @@ def _dicionario(rotulo: str, chave: str) -> ArquivoEnviado | None:
 
 
 def tela() -> None:
+    """Desenha a página Comparar edições."""
     tema.cabecalho("Comparar edições",
                    "Abas novas, removidas ou renomeadas e variáveis que entraram, saíram ou mudaram entre "
                    "dois dicionários — antes de processar uma edição nova.")

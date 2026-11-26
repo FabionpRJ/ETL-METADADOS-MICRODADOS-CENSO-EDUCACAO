@@ -50,6 +50,7 @@ def _linhas_do_pdf(caminho_pdf: Path) -> list[str]:
 
 
 def extrair_secoes(caminho_pdf: Path) -> dict[str, dict[str, list]]:
+    """Blocos CONCEITOS/ORIENTAÇÕES do Caderno, por seção (escola, turma, pessoa física)."""
     resultado: dict[str, dict[str, list]] = {s: {"conceitos": [], "orientacoes": []} for s in SECOES}
     linhas = _linhas_do_pdf(caminho_pdf)
 

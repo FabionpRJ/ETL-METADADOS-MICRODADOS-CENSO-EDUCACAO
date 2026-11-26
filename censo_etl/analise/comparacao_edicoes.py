@@ -51,6 +51,7 @@ class ParTabelas:
 
 @dataclass
 class DiferencaVariavel:
+    """Uma variável que entrou, saiu, mudou ou foi descontinuada."""
     tabela: str
     variavel: str
     mudanca: str                  # NOVA, REMOVIDA, ALTERADA, DESCONTINUADA
@@ -59,6 +60,7 @@ class DiferencaVariavel:
 
 @dataclass
 class ComparacaoEdicoes:
+    """Resultado da comparação: pares de tabelas e diferenças por variável."""
     ano_antigo: str | None
     ano_novo: str | None
     pares: list[ParTabelas] = field(default_factory=list)
@@ -154,6 +156,7 @@ def _alteracoes(antiga: Variavel, nova: Variavel) -> list[str]:
 
 def comparar_tabelas(rotulo: str, antiga: TabelaDicionario, nova: TabelaDicionario,
                      ano_antigo: str | None, ano_novo: str | None) -> list[DiferencaVariavel]:
+    """Diferenças entre as variáveis de uma tabela nas duas edições."""
     por_nome_antiga = {v.nome.upper(): v for v in antiga.variaveis}
     por_nome_nova = {v.nome.upper(): v for v in nova.variaveis}
     diferencas = []
@@ -174,6 +177,7 @@ def comparar_tabelas(rotulo: str, antiga: TabelaDicionario, nova: TabelaDicionar
 
 
 def comparar(antigas: dict[str, TabelaDicionario], novas: dict[str, TabelaDicionario]) -> ComparacaoEdicoes:
+    """Compara dois dicionários já lidos (`{chave: TabelaDicionario}`)."""
     ano_antigo, ano_novo = _ano(antigas), _ano(novas)
     comparacao = ComparacaoEdicoes(ano_antigo, ano_novo)
     for antiga, nova, como, sim in parear_tabelas(antigas, novas):

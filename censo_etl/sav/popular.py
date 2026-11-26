@@ -51,6 +51,7 @@ def _inferir(serie: pd.Series) -> pd.Series:
 
 
 def montar_dataframe(df_csv: pd.DataFrame, variaveis: list[Variavel], modo: int) -> pd.DataFrame:
+    """DataFrame do `.sav` a partir do CSV, no modo 1 (TODAS) ou 2 (DISPONIVEIS)."""
     colunas_csv = set(df_csv.columns)
     df = pd.DataFrame(index=range(len(df_csv)))
     if modo == TODAS:

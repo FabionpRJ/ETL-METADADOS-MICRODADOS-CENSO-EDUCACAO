@@ -48,6 +48,7 @@ OUTRO = "Outro arquivo"
 
 @dataclass
 class Item:
+    """Um arquivo ou aba do pacote, o que virou e por quê."""
     tipo: str
     nome: str                   # como o usuário o reconhece (caminho legível no pacote)
     destino: str                # o que virou, ou "—"
@@ -67,6 +68,7 @@ class Item:
 
 @dataclass
 class Reconhecimento:
+    """Relatório de reconhecimento: itens, ano detectado, alertas e notas."""
     itens: list[Item] = field(default_factory=list)
     ano: str | None = None
     alertas: list[str] = field(default_factory=list)   # problemas do pacote como um todo

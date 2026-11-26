@@ -16,6 +16,7 @@ Progresso = Callable[[int, int, str], None]
 
 
 def dataframe_vazio(variaveis: list[Variavel]) -> pd.DataFrame:
+    """DataFrame de 0 linhas com o dtype de cada variável."""
     return pd.concat({
         v.nome: pd.Series(dtype="object" if v.tipo in ("Char", "Data") else "float64")
         for v in variaveis
@@ -23,6 +24,7 @@ def dataframe_vazio(variaveis: list[Variavel]) -> pd.DataFrame:
 
 
 def criar_tabela(tabela: str, caminho_json: Path, pasta_saida: Path) -> Path:
+    """Grava o `.sav` vazio de uma tabela e devolve o caminho."""
     variaveis = carregar_variaveis(caminho_json)
     pasta_saida.mkdir(parents=True, exist_ok=True)
     caminho_sav = pasta_saida / nome_sav_do_json(caminho_json, tabela)

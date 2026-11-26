@@ -7,6 +7,7 @@ from functools import cache
 
 
 def sem_acento(texto: str) -> str:
+    """Texto sem os acentos (decomposição NFD sem as marcas)."""
     return "".join(
         c for c in unicodedata.normalize("NFD", str(texto))
         if unicodedata.category(c) != "Mn"
@@ -21,6 +22,7 @@ def normalizar(texto: str) -> str:
 
 
 def espacos_normalizados(texto) -> str:
+    """Texto com espaços, tabs e quebras de linha colapsados num espaço."""
     return " ".join(str(texto).split())
 
 

@@ -56,6 +56,7 @@ _FRACAO_DICIONARIO, _FRACAO_CADERNO, _FRACAO_HTML, _FRACAO_TABELAS = 0.05, 0.75,
 
 @dataclass
 class ResultadoTabela:
+    """Resumo e dados em memória de uma tabela processada."""
     chave: str
     rotulo: str
     json: Path
@@ -76,6 +77,7 @@ class ResultadoTabela:
 
 @dataclass
 class ResultadoExecucao:
+    """O que `gerar_metadados` devolve: caminhos gravados, tabelas e avisos."""
     ano: str | None
     jsons: list[Path] = field(default_factory=list)
     censo_html: Path | None = None
@@ -124,6 +126,7 @@ def gerar_metadados(
 
 
 def configuracao_ativa(cfg: Configuracao | None):
+    """Contexto que ativa `cfg` (ou não muda nada, se None)."""
     return configuracao.usar(cfg)
 
 

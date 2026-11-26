@@ -60,6 +60,7 @@ def gerar_censo_html(
     questionarios: list[dict],
     dicionario: list[dict],
 ) -> Path:
+    """Grava o censo.html com os quatro blocos de dados no template."""
     template = TEMPLATE.read_text(encoding="utf-8")
     if MARCADOR not in template:
         raise ValueError(f"Marcador {MARCADOR!r} não encontrado em {TEMPLATE}.")

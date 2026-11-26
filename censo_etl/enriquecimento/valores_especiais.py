@@ -21,14 +21,17 @@ NAO_RESPOSTA = "nao_resposta"   # o valor nunca foi declarado
 
 
 def marcadores_imputacao() -> tuple[str, ...]:
+    """Marcadores de imputação da configuração ativa."""
     return ativa().valores_especiais.marcadores_imputacao
 
 
 def marcadores_nao_resposta() -> tuple[str, ...]:
+    """Marcadores de não-resposta da configuração ativa."""
     return ativa().valores_especiais.marcadores_nao_resposta
 
 
 def frase_por_tipo(tipo: str) -> str:
+    """Natureza de um tipo de código especial, para `var_imputation`."""
     cfg = ativa().valores_especiais
     return {IMPUTACAO: cfg.frase_imputacao, NAO_RESPOSTA: cfg.frase_nao_resposta}.get(tipo, cfg.frase_outro)
 

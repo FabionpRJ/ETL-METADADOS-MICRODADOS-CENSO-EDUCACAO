@@ -76,6 +76,7 @@ def artefatos(resultado: ResultadoExecucao) -> dict[str, bytes]:
 
 
 def zip_de(arquivos: dict[str, bytes]) -> bytes:
+    """Zip em memória dos `{nome no zip: bytes}`, na ordem dada."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
         for nome, conteudo in arquivos.items():
@@ -103,6 +104,7 @@ def _tempo(segundos: float) -> str:
 
 
 def mensagem_sucesso(r: ResultadoApp) -> str:
+    """Mensagem da tela de resultado: nº de JSONs, censo.html e duração."""
     return (f"Metadados gerados — {r.n_json} .json" + (" + censo.html" if r.tem_censo_html else "")
             + f" em {_tempo(r.duracao)}.")
 
@@ -121,6 +123,7 @@ def estimar_segundos(tem_caderno: bool, tem_questionarios: bool) -> tuple[float,
 
 
 def texto_estimativa(tem_caderno: bool, tem_questionarios: bool) -> str:
+    """Frase da estimativa de tempo mostrada antes de processar."""
     minimo, maximo = estimar_segundos(tem_caderno, tem_questionarios)
     if maximo < 15:
         return "Leva poucos segundos."

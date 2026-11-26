@@ -50,18 +50,22 @@ def nome_saida(tabela: str, ano: str | int | None, base: str | None = None) -> s
 
 
 def nome_saida_json(tabela: str, ano: str | int | None, base: str | None = None) -> str:
+    """Nome do JSON de importação de uma tabela."""
     return f"{nome_saida(tabela, ano, base)}_import_metadata_editor.json"
 
 
 def nome_saida_sav(tabela: str, ano: str | int | None, base: str | None = None) -> str:
+    """Nome do `.sav` que o JSON declara em `datafile.file_name`."""
     return f"{nome_saida(tabela, ano, base)}.sav"
 
 
 def nome_censo_html(ano: str | int | None) -> str:
+    """`ceb<ano>_censo.html`."""
     return f"{prefixo_edicao(ano)}censo.html"
 
 
 def nome_relatorio(ano: str | int | None) -> str:
+    """`ceb<ano>_relatorio_casamento.csv`."""
     return f"{prefixo_edicao(ano)}relatorio_casamento.csv"
 
 

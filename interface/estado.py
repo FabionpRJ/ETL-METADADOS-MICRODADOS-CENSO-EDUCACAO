@@ -25,6 +25,7 @@ _CHAVE = "etl"
 
 @dataclass
 class ArquivoEnviado:
+    """Um arquivo enviado pelo usuário, guardado em bytes na sessão."""
     nome: str
     dados: bytes
 
@@ -54,6 +55,7 @@ class ArquivoEnviado:
 
 @dataclass
 class Sessao:
+    """Tudo o que a sessão guarda: insumos, opções, resultado e revisão."""
     # Insumos
     modo: str = MODO_ZIP
     zip: ArquivoEnviado | None = None
@@ -101,6 +103,7 @@ class Sessao:
 
 
 def sessao() -> Sessao:
+    """A `Sessao` desta sessão do navegador (criada na primeira chamada)."""
     if _CHAVE not in st.session_state:
         st.session_state[_CHAVE] = Sessao()
     return st.session_state[_CHAVE]

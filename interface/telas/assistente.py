@@ -35,6 +35,7 @@ def _sem_insumos() -> None:
 
 
 def tela() -> None:
+    """Desenha a página Assistente de nova edição."""
     s = sessao()
     tema.cabecalho("Assistente de nova edição",
                    "Quando o INEP muda a estrutura do pacote, diga aqui o que cada novidade é. O assistente "

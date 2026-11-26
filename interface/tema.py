@@ -22,6 +22,7 @@ _LEITURA = {FEITO: "concluída", ATENCAO: "com pendências", ATUAL: "em andament
 
 @dataclass(frozen=True)
 class Aparencia:
+    """Textos e logo da interface, de config/interface.toml."""
     titulo: str
     subtitulo: str
     logo: str
@@ -30,6 +31,7 @@ class Aparencia:
 
 @cache
 def aparencia() -> Aparencia:
+    """Lê config/interface.toml uma vez por processo."""
     caminho = RAIZ / "config" / "interface.toml"
     dados = tomllib.loads(caminho.read_text(encoding="utf-8")) if caminho.is_file() else {}
     return Aparencia(
@@ -46,6 +48,7 @@ def _css() -> str:
 
 
 def aplicar_estilo() -> None:
+    """Injeta o CSS de estilo.css e o logo, se configurado."""
     st.html(f"<style>{_css()}</style>")
     logo = aparencia().logo
     if logo and (RAIZ / logo).is_file():
@@ -53,6 +56,7 @@ def aplicar_estilo() -> None:
 
 
 def cabecalho(titulo: str, subtitulo: str = "") -> None:
+    """Faixa azul de título da página."""
     st.html(f'<div class="etl-cabecalho" role="banner"><h1>{html.escape(titulo)}</h1>'
             + (f"<p>{html.escape(subtitulo)}</p>" if subtitulo else "") + "</div>")
 
@@ -71,21 +75,25 @@ def etapas(itens: list[tuple[str, str]]) -> None:
 
 
 def secao(numero: int | str, titulo: str) -> None:
+    """Título de seção numerado (etapas de Gerar metadados)."""
     st.html(f'<div class="etl-secao"><span class="etl-numero">{numero}</span>'
             f"<h3>{html.escape(titulo)}</h3></div>")
 
 
 def cartao_arquivo(nome: str, detalhe: str) -> None:
+    """Cartão de um arquivo já enviado (nome e detalhe)."""
     st.html(f'<div class="etl-arquivo">📄 <strong>{html.escape(nome)}</strong> '
             f"<small>· {html.escape(detalhe)}</small></div>")
 
 
 def rodape() -> None:
+    """Rodapé com o texto de config/interface.toml."""
     if texto := aparencia().rodape:
         st.html(f'<div class="etl-rodape">{html.escape(texto)}</div>')
 
 
 def tamanho_legivel(n: int) -> str:
+    """Bytes em B/KB/MB/GB, com vírgula decimal."""
     for unidade in ("B", "KB", "MB", "GB"):
         if n < 1024 or unidade == "GB":
             return f"{n:.0f} {unidade}" if unidade == "B" else f"{n:.1f} {unidade}".replace(".", ",")

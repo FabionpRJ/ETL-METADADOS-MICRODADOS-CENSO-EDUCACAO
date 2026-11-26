@@ -213,6 +213,7 @@ class _Leitor:
 
 
 def extrair_conceitos(caminho_pdf: Path) -> list[dict]:
+    """Conceitos do Caderno (lidos pela tipografia), das páginas de conceitos até o 1º quadro."""
     import pdfplumber
 
     leitor = _Leitor()

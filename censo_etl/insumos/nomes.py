@@ -29,10 +29,12 @@ def limiar_nome() -> float:
 
 
 def limiar_caderno() -> float:
+    """Pontuação mínima para um PDF ser o Caderno de Conceitos."""
     return ativa().identificacao.caderno_limiar
 
 
 def assinaturas_tabela() -> dict[str, frozenset[str]]:
+    """`{chave: assinatura}` das tabelas conhecidas (sem apelidos)."""
     return ativa().assinaturas_tabela
 
 

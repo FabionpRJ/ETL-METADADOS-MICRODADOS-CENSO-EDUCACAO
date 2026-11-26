@@ -290,6 +290,7 @@ def _processar(s: Sessao, entradas: Entradas, tabelas: list[str], gerar_html: bo
 # ---------------------------------------------------------------------------
 
 def mostrar_resultado(s: Sessao) -> None:
+    """Etapa 5: mensagens, avisos, log, downloads e resumo do último processamento."""
     r = s.resultado
     if r is None:
         return
@@ -357,6 +358,7 @@ def _conferir(s: Sessao, entradas: Entradas, cfg) -> bool:
 
 
 def tela() -> None:
+    """Desenha a página Gerar metadados (as cinco etapas)."""
     s = sessao()
     tema.cabecalho("Gerar metadados",
                    "Gera os JSON de importação do World Bank Metadata Editor, o censo.html navegável e o "

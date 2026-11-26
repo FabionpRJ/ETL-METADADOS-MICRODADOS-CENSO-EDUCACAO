@@ -36,6 +36,7 @@ VERSAO_ARQUIVO = 1
 
 @dataclass(frozen=True, order=True)
 class Rejeicao:
+    """Um campo de uma variável cujo casamento foi rejeitado na revisão."""
     tabela: str
     variavel: str
     campo: str      # QUESTAO, CONCEITO, DEFINICAO ou ORIENTACAO

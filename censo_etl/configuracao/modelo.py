@@ -48,6 +48,7 @@ class TabelaConhecida:
 
 @dataclass(frozen=True)
 class Identificacao:
+    """config/identificacao.toml: ruído, limiares e pesos da identificação pelo nome."""
     limiar_nome: float
     tokens_ruido: frozenset[str]
     caderno_limiar: float
@@ -74,6 +75,7 @@ class RegraColuna:
 
 @dataclass(frozen=True)
 class LeituraDicionario:
+    """config/dicionario.toml: como ler as abas do Dicionário de Variáveis."""
     titulo_padrao: str
     tipos_conhecidos: frozenset[str]
     tipo_padrao: str
@@ -87,6 +89,7 @@ class LeituraDicionario:
 
 @dataclass(frozen=True)
 class ValoresEspeciais:
+    """config/valores_especiais.toml: marcadores e frases dos códigos especiais."""
     marcadores_imputacao: tuple[str, ...]
     marcadores_nao_resposta: tuple[str, ...]
     frase_imputacao: str
@@ -96,6 +99,7 @@ class ValoresEspeciais:
 
 @dataclass(frozen=True)
 class Casamento:
+    """config/casamento.toml: limiares e regras de pontuação dos casamentos."""
     limiar_questao: float
     razao_maxima_palavras: int
     limiar_conceito: float
@@ -105,6 +109,7 @@ class Casamento:
 
 @dataclass(frozen=True)
 class Formato:
+    """config/formato.toml: largura, decimais e convenções de estatísticas."""
     largura_numerica_padrao: int
     decimais: dict[str, int]
     prefixos_continuos: frozenset[str]
@@ -115,6 +120,7 @@ class Formato:
 
 @dataclass(frozen=True)
 class Textos:
+    """config/textos.toml: textos fixos gravados nos metadados."""
     prefixo_edicao: str
     universo: str
     universo_sem_ano: str
@@ -125,6 +131,7 @@ class Textos:
 
 @dataclass(frozen=True)
 class Configuracao:
+    """A configuração inteira, imutável, com índices derivados memorizados."""
     tabelas: tuple[TabelaConhecida, ...]
     identificacao: Identificacao
     dicionario: LeituraDicionario

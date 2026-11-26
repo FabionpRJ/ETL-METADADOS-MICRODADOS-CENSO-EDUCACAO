@@ -16,6 +16,7 @@ PAGINAS = {
 
 
 def tela() -> None:
+    """Desenha a página Início."""
     a = tema.aparencia()
     tema.cabecalho(a.titulo, a.subtitulo)
     s = sessao()

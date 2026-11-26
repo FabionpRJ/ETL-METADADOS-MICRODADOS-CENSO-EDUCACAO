@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 @dataclass
 class Variavel:
+    """Uma linha de variável do dicionário, como veio da planilha."""
     ordem: int
     nome: str
     descricao: str
@@ -36,6 +37,7 @@ class DiagnosticoAba:
 
 @dataclass
 class TabelaDicionario:
+    """Uma aba do dicionário que é tabela: variáveis, ano e identidade (fid, nome)."""
     chave: str
     titulo: str
     variaveis: list[Variavel]

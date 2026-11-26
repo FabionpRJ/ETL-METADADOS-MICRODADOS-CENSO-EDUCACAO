@@ -95,6 +95,7 @@ def configuracao_da_sessao(s: Sessao, ano: str | None) -> configuracao.Configura
 
 
 def abas(entradas: Entradas, cfg: configuracao.Configuracao) -> list[AbaDescoberta]:
+    """Abas descobertas no dicionário, com a configuração `cfg` (memorizado)."""
     def calcular():
         with configuracao.usar(cfg):
             return abas_do_dicionario(entradas.dicionario_bytes) or []
@@ -102,6 +103,7 @@ def abas(entradas: Entradas, cfg: configuracao.Configuracao) -> list[AbaDescober
 
 
 def reconhecimento(s: Sessao, entradas: Entradas, cfg: configuracao.Configuracao) -> Reconhecimento | None:
+    """Relatório de reconhecimento das entradas, com a configuração `cfg` (memorizado)."""
     lista = abas(entradas, cfg)
 
     def calcular():

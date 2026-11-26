@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class LinhaRelatorio:
+    """Uma linha do relatório de casamento (uma variável)."""
     tabela: str
     variavel: str
     descricao: str
@@ -49,6 +50,7 @@ def relatorio_bytes(linhas: list[LinhaRelatorio]) -> bytes:
 
 
 def gravar_relatorio(linhas: list[LinhaRelatorio], pasta_saida: Path, ano: str | None) -> Path | None:
+    """Grava o relatório; None se não houver linhas ou a gravação falhar."""
     if not linhas:
         return None
     caminho = pasta_saida / nome_relatorio(ano)

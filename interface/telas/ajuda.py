@@ -28,6 +28,7 @@ def _markdown(nome: str) -> str:
 
 
 def tela() -> None:
+    """Desenha a página Ajuda."""
     tema.cabecalho("Ajuda", "Glossário dos campos do Metadata Editor, perguntas frequentes e o roteiro para "
                             "uma edição nova. O mesmo conteúdo está em docs/, no repositório.")
     for aba, (_, nome) in zip(st.tabs([titulo for titulo, _ in ABAS]), ABAS, strict=True):

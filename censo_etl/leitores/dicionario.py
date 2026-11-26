@@ -143,6 +143,7 @@ def _tipo(valor) -> str:
 
 
 def ler_aba(chave: str, planilha) -> TabelaDicionario:
+    """Lê uma aba como `TabelaDicionario`, com alertas e diagnóstico."""
     linhas = list(planilha.iter_rows(values_only=True))
     aba = str(planilha.title)
     cab = localizar_cabecalho(linhas)

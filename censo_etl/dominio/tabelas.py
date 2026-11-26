@@ -25,14 +25,17 @@ Tabela = TabelaConhecida   # nome usado no ETL_1.0
 
 
 def tabelas() -> tuple[TabelaConhecida, ...]:
+    """As tabelas conhecidas, na ordem canônica."""
     return ativa().tabelas
 
 
 def por_chave() -> dict[str, TabelaConhecida]:
+    """`{chave: TabelaConhecida}`."""
     return ativa().por_chave
 
 
 def chaves() -> tuple[str, ...]:
+    """Chaves das tabelas conhecidas, na ordem canônica."""
     return ativa().chaves
 
 
@@ -42,5 +45,6 @@ def primeiro_fid_novo() -> int:
 
 
 def rotulo(chave: str) -> str:
+    """Nome de exibição de uma tabela conhecida (a própria chave, se não for)."""
     tabela = por_chave().get(chave)
     return tabela.rotulo if tabela else chave

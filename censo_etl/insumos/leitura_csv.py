@@ -48,6 +48,7 @@ def detectar_delimitador(caminho: Path, encoding: str) -> str:
 
 
 def delimitador_da_linha(cabecalho: str) -> str:
+    """O separador mais frequente na linha, contado fora de aspas (`;` no empate)."""
     fora_de_aspas = re.sub(r'"[^"]*"', "", cabecalho)
     contagem = {c: fora_de_aspas.count(c) for c in ativa().identificacao.delimitadores}
     melhor = max(contagem, key=lambda c: (contagem[c], c == ";"))
@@ -119,6 +120,7 @@ def identificar_tabela_por_cabecalho(
 
 @dataclass
 class IdentificacaoCsv:
+    """Como um CSV foi identificado: tabela, camada, pontuação e conflito."""
     arquivo: Path
     tabela: str
     camada: str      # "nome" ou "conteudo"
@@ -128,6 +130,7 @@ class IdentificacaoCsv:
 
 @dataclass
 class ResolucaoCsvs:
+    """Resultado de `resolver_csvs`: CSV por tabela, detalhes e não resolvidos."""
     por_tabela: dict[str, Path]
     detalhes: list[IdentificacaoCsv]
     nao_resolvidos: list[Path]

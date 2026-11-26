@@ -43,6 +43,7 @@ class NomesClassificados:
 
 @dataclass
 class InsumosLocalizados:
+    """Resultado de `localizar_insumos` numa árvore extraída."""
     dicionario: Path | None
     caderno: Path | None
     pasta_csv: Path | None
