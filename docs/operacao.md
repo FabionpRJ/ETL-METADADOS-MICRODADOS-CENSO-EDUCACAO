@@ -1,6 +1,8 @@
 # Operação
 
-Como rodar, testar e o que vigiar.
+Como rodar, testar e o que vigiar. Para mudar o código, veja também
+[desenvolvimento/README.md](desenvolvimento/README.md) (receitas de
+manutenção, testes e armadilhas).
 
 ## Comandos
 

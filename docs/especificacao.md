@@ -59,7 +59,8 @@ conjunto (§6.2). A identificação de arquivos e abas não depende dos nomes ac
 
 `streamlit run app.py`. Seis páginas na barra lateral: **Início**, **Gerar
 metadados**, **Explorar resultado**, **Assistente de nova edição**, **Comparar
-edições** e **Ajuda**. Arquivos enviados e escolhas ficam na sessão
+edições** e **Ajuda** (glossário, perguntas frequentes, roteiro de edição nova,
+decisões e a **Documentação para desenvolvedores**, lidos de `docs/`). Arquivos enviados e escolhas ficam na sessão
 (`interface/estado.py`), fora dos widgets: trocar de página não os apaga.
 
 ### 3.1 Gerar metadados

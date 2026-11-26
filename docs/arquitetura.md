@@ -3,7 +3,9 @@
 Como o código está dividido, por onde os dados passam e o que cada módulo faz
 — e o que ele **não** faz. Para o contrato de saída, ver
 [especificacao.md](especificacao.md); para a configuração,
-[configuracao.md](configuracao.md).
+[configuracao.md](configuracao.md). Para **manter** o código (percurso
+detalhado, receitas, testes, armadilhas):
+[desenvolvimento/README.md](desenvolvimento/README.md).
 
 ## Camadas
 

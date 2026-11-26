@@ -157,9 +157,11 @@ impressão da configuração entra na impressão digital).
 
 ## `interface.toml`
 
-Só aparência (título, subtítulo, rodapé e o caminho de um logotipo). Não afeta
-os metadados e não aceita perfil. Use só uma marca que você tenha autorização
-para usar.
+Só aparência (título, subtítulo, rodapé, o caminho de um logotipo e
+`repositorio_url`, o endereço do repositório no GitHub, que transforma os
+caminhos de código da aba "Documentação para desenvolvedores" em links). Não
+afeta os metadados e não aceita perfil. Use só uma marca que você tenha
+autorização para usar.
 
 ## O que continua em código
 

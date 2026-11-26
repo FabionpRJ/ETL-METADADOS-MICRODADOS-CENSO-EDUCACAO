@@ -4,6 +4,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O
 histórico detalhado, com diagnósticos e números, está em
 [docs/historico.md](docs/historico.md).
 
+## [Não publicado]
+
+### Adicionado
+
+- Documentação para desenvolvedores em `docs/desenvolvimento/` (visão geral,
+  ambiente, percurso de um processamento, 11 receitas de manutenção, testes,
+  armadilhas, fluxo de Git/GitHub) e a aba **Ajuda → Documentação para
+  desenvolvedores** no app, com seletor de guias e busca.
+- Referência dos módulos gerada do código (`scripts/gerar_referencia.py`).
+- `tests/test_documentacao.py`: links, caminhos, funções e subcomandos citados
+  nos documentos existem.
+- `CONTRIBUTING.md`, modelos de pull request e de issue, workflow de CI
+  (`.github/workflows/testes.yml`).
+- `repositorio_url` em `config/interface.toml`: links para o código no GitHub.
+
+### Mudado
+
+- Docstrings em todos os módulos, classes e funções públicas (sem mudança de
+  comportamento).
+
 ## [2.0.0] — 2026-11-26
 
 Segunda geração do ETL. A saída é idêntica, byte a byte, à do ETL_1.0 com a

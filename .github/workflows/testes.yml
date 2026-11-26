@@ -1,0 +1,28 @@
+# Testes rápidos e lint a cada push e pull request.
+# A paridade (pytest -m lento) não roda aqui: os pacotes do INEP não estão no
+# repositório, e os testes que dependem deles são pulados com o motivo.
+name: testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest
+        env:
+          STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"

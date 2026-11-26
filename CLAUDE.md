@@ -31,6 +31,12 @@ de paridade: `.referencia/saida/` (gerar com
   `st.session_state`; `insumos.py` liga a sessão ao núcleo.
 - `docs/` — a tela de Ajuda lê `glossario.md`, `perguntas_frequentes.md`,
   `nova_edicao.md` e `decisoes.md` daqui.
+- `docs/desenvolvimento/` — **guias para quem mantém o código** (receitas de
+  manutenção, testes, armadilhas); também na aba "Documentação para
+  desenvolvedores" da Ajuda, via `interface/documentacao.py`. Todo caminho e
+  toda função citados neles são conferidos por `tests/test_documentacao.py`;
+  ao renomear algo, corrija o guia. `08_referencia_dos_modulos.md` é gerado:
+  rode `python scripts/gerar_referencia.py` ao mudar módulos ou docstrings.
 
 ## Armadilhas críticas (já custaram caro — ver docs/historico.md)
 

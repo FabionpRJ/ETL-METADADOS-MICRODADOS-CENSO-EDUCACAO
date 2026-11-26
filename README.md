@@ -267,6 +267,15 @@ Ao trocar a versão do Python, recrie o `venv` (passo 3).
   sessão guarda os arquivos que enviou.
 
 
+## Para desenvolvedores
+
+Vai mexer no código? Comece por
+[docs/desenvolvimento/README.md](docs/desenvolvimento/README.md): visão geral,
+ambiente, o percurso de um processamento, **receitas de manutenção** passo a
+passo, testes, armadilhas, fluxo de Git e a referência dos módulos gerada do
+código. Os mesmos guias estão no app, em **Ajuda → Documentação para
+desenvolvedores**. Regras de contribuição: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Estrutura
 
 ```
@@ -311,6 +320,9 @@ docs/                      documentação
 - [docs/glossario.md](docs/glossario.md) e
   [docs/perguntas_frequentes.md](docs/perguntas_frequentes.md) — também na
   tela de Ajuda.
+- [docs/desenvolvimento/](docs/desenvolvimento/README.md) — documentação para
+  desenvolvedores (também na Ajuda do app).
+- [CONTRIBUTING.md](CONTRIBUTING.md) — como contribuir.
 - [CLAUDE.md](CLAUDE.md) — guia para agentes de IA que forem manter o projeto.
 
 ## Ideias futuras
