@@ -30,7 +30,8 @@ _MEMO: dict[str, object] = {}   # por processo; chaves incluem a impressão dos 
 _MEMO_MAX = 16
 
 
-def _memo(chave: str, calcular):
+def memo(chave: str, calcular):
+    """Valor memorizado por `chave` (que inclui a impressão digital dos insumos)."""
     if chave not in _MEMO:
         if len(_MEMO) >= _MEMO_MAX:
             _MEMO.pop(next(iter(_MEMO)))
@@ -62,13 +63,13 @@ def preparar(s: Sessao) -> Entradas | None:
     if s.modo == MODO_ZIP:
         if s.zip is None:
             return None
-        info = _memo(f"info:{s.zip.impressao}", lambda: inspecionar_zip(s.zip.arquivo()))
+        info = memo(f"info:{s.zip.impressao}", lambda: inspecionar_zip(s.zip.arquivo()))
         if info is None:
             raise EntradaInvalida("O .zip não pôde ser lido — arquivo corrompido ou incompleto.")
         if not info.dicionario:
             raise EntradaInvalida("Nenhum dicionário encontrado dentro do zip. É esperado um `.xlsx` com "
                                   "'dicionário' no nome — ou, na falta dele, um único `.xlsx` no pacote.")
-        conteudo = _memo(f"dic:{s.zip.impressao}", lambda: ler_membro_zip(s.zip.arquivo(), info.dicionario))
+        conteudo = memo(f"dic:{s.zip.impressao}", lambda: ler_membro_zip(s.zip.arquivo(), info.dicionario))
         return Entradas(MODO_ZIP, conteudo, info.dicionario, s.zip, info,
                         tem_caderno=bool(info.caderno), tem_questionarios=bool(info.questionarios),
                         outros_nomes=tuple(n for n in (info.caderno, *info.questionarios, s.zip.nome) if n))
@@ -90,14 +91,14 @@ def configuracao_da_sessao(s: Sessao, ano: str | None) -> configuracao.Configura
     """Padrão + `config/edicoes/<ano>.toml` + o perfil enviado (ou vindo do assistente)."""
     perfis = [(s.perfil.nome, s.perfil.dados)] if s.perfil else []
     impressao = s.perfil.impressao if s.perfil else "-"
-    return _memo(f"cfg:{ano}:{impressao}", lambda: configuracao.carregar(ano=ano, perfis=perfis))
+    return memo(f"cfg:{ano}:{impressao}", lambda: configuracao.carregar(ano=ano, perfis=perfis))
 
 
 def abas(entradas: Entradas, cfg: configuracao.Configuracao) -> list[AbaDescoberta]:
     def calcular():
         with configuracao.usar(cfg):
             return abas_do_dicionario(entradas.dicionario_bytes) or []
-    return _memo(f"abas:{entradas.impressao}:{cfg.impressao()}", calcular)
+    return memo(f"abas:{entradas.impressao}:{cfg.impressao()}", calcular)
 
 
 def reconhecimento(s: Sessao, entradas: Entradas, cfg: configuracao.Configuracao) -> Reconhecimento | None:
@@ -110,7 +111,7 @@ def reconhecimento(s: Sessao, entradas: Entradas, cfg: configuracao.Configuracao
             nomes = [entradas.nome_dicionario, *(a.nome for a in (s.questionarios if s.usar_questionarios else []))]
             # O Caderno foi indicado à mão: o relatório não o julga pelo nome.
             return reconhecer_nomes(nomes, lambda nome: None, abas=lista, julgar_caderno=False)
-    return _memo(f"rec:{entradas.impressao}:{cfg.impressao()}", calcular)
+    return memo(f"rec:{entradas.impressao}:{cfg.impressao()}", calcular)
 
 
 def diagnostico(s: Sessao, entradas: Entradas, cfg: configuracao.Configuracao) -> DiagnosticoEdicao:
@@ -124,7 +125,7 @@ def diagnostico(s: Sessao, entradas: Entradas, cfg: configuracao.Configuracao) -
                                     primeira_linha=lambda n: primeira_linha_zip(entradas.zip.arquivo(), n))
             return diagnosticar_arquivos(entradas.dicionario_bytes, entradas.nome_dicionario,
                                          list(entradas.outros_nomes))
-    return _memo(f"diag:{entradas.impressao}:{cfg.impressao()}", calcular)
+    return memo(f"diag:{entradas.impressao}:{cfg.impressao()}", calcular)
 
 
 def _gravar(arquivo: ArquivoEnviado, pasta: Path) -> Path:

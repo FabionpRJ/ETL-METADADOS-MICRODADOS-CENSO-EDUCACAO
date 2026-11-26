@@ -8,7 +8,7 @@ from censo_etl.insumos.pacote import inspecionar_zip, ler_membro_zip
 from interface import tema
 from interface.componentes import baixar
 from interface.estado import ArquivoEnviado
-from interface.insumos import _memo
+from interface.insumos import memo
 
 
 def _dicionario(rotulo: str, chave: str) -> ArquivoEnviado | None:
@@ -19,7 +19,7 @@ def _dicionario(rotulo: str, chave: str) -> ArquivoEnviado | None:
     arquivo = ArquivoEnviado.de_upload(upload)
     if not arquivo.nome.lower().endswith(".zip"):
         return arquivo
-    info = _memo(f"info:{arquivo.impressao}", lambda: inspecionar_zip(arquivo.arquivo()))
+    info = memo(f"info:{arquivo.impressao}", lambda: inspecionar_zip(arquivo.arquivo()))
     if info is None or not info.dicionario:
         st.error(f"{arquivo.nome}: zip ilegível ou sem dicionário.")
         return None
@@ -39,7 +39,7 @@ def tela() -> None:
         st.info("Envie os dois dicionários (ou os dois ZIPs).")
         return
     try:
-        c = _memo(f"cmp:{antigo.impressao}:{novo.impressao}",
+        c = memo(f"cmp:{antigo.impressao}:{novo.impressao}",
                   lambda: comparar_dicionarios(antigo.dados, novo.dados))
     except Exception as exc:
         st.error(f"Não foi possível ler os dicionários: {exc}")

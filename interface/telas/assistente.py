@@ -16,7 +16,7 @@ from censo_etl.servico import explicar_erro
 from interface import tema
 from interface.componentes import baixar
 from interface.estado import MODO_ZIP, ArquivoEnviado, sessao
-from interface.insumos import _memo, ano_previsto, diagnostico, preparar
+from interface.insumos import ano_previsto, diagnostico, memo, preparar
 
 PAGINA_GERAR = "interface/paginas/gerar.py"
 _ICONE = {"tabela_nova": "🗂️", "questionario": "📝", "caderno": "📘", "coluna": "↔️", "categoria": "🔢",
@@ -49,7 +49,7 @@ def tela() -> None:
         return
     ano = ano_previsto(entradas)
     try:
-        base = _memo(f"cfg:{ano}:-", lambda: configuracao.carregar(ano=ano))
+        base = memo(f"cfg:{ano}:-", lambda: configuracao.carregar(ano=ano))
     except configuracao.ConfiguracaoInvalida as exc:
         st.error(explicar_erro(exc))
         return

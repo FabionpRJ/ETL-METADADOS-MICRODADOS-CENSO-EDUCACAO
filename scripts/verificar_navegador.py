@@ -83,6 +83,17 @@ def _clicar_botao(driver, texto: str, segundos: float) -> None:
     botao.click()
 
 
+def _pico_rss_mb(pid: int) -> float | None:
+    """VmHWM: o maior RSS que o processo já teve (Linux)."""
+    try:
+        for linha in Path(f"/proc/{pid}/status").read_text().splitlines():
+            if linha.startswith("VmHWM:"):
+                return int(linha.split()[1]) / 1024
+    except OSError:
+        pass
+    return None
+
+
 def comparar_com_referencia(baixado: Path, referencia: Path) -> list[str]:
     problemas = []
     with zipfile.ZipFile(baixado) as zf:
@@ -136,6 +147,8 @@ def main() -> int:
         return 0
     finally:
         driver.quit()
+        if (pico := _pico_rss_mb(servidor.pid)) is not None:
+            print(f"Pico de RSS do servidor Streamlit (upload, processamento e download): {pico:.0f} MB")
         servidor.terminate()
         try:
             log, _ = servidor.communicate(timeout=10)
