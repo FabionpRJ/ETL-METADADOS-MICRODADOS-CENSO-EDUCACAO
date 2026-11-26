@@ -80,15 +80,13 @@ Streamlit ou a Starlette.
 `python scripts/medir.py` roda o pacote completo de 2025 (seis tabelas, com
 Caderno, questionários e censo.html) em subprocessos novos, no 1.0 e no 2.0,
 e mostra a mediana do tempo e do pico de RSS. Medido em 2026-11-26 (Intel
-Core i5-1135G7, com a máquina sob carga de outro programa — compare só as
-colunas entre si):
+Core i5-1135G7), três execuções por versão:
 
-| Versão | Tempo (mediana de 2) | Pico de RSS |
+| Versão | Tempo do pipeline (mediana [mín–máx]) | Pico de RSS do pipeline |
 |---|---:|---:|
-| ETL_1.0 | 67,3 s | 97 MB |
-| ETL_2.0 | 57,5 s | 101 MB |
+| ETL_1.0 | 30,9 s [29,8–36,5] | 97 MB |
+| ETL_2.0 | 28,2 s [28,1–28,4] | 100 MB |
 
-Sem carga, o 1.0 levava ~29 s no mesmo pacote (`.referencia/execucao_1.0.txt`).
 O pico de memória do servidor Streamlit inteiro — upload pelo navegador,
 processamento e download — é medido por `scripts/verificar_navegador.py`
 (`VmHWM` do processo). Mesmo método, mesma máquina, 2026-11-26:
