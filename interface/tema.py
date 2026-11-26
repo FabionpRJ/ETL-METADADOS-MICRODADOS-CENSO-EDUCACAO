@@ -1,0 +1,93 @@
+"""Aparência: estilo, cabeçalho, indicador de etapas e rodapé.
+
+Todo o CSS está em `interface/estilo.css`; as cores-base vêm do tema do
+Streamlit (`.streamlit/config.toml`). Textos de título e logo em
+`config/interface.toml`.
+"""
+from __future__ import annotations
+
+import html
+import tomllib
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
+import streamlit as st
+
+RAIZ = Path(__file__).resolve().parents[1]
+FEITO, ATENCAO, ATUAL, PENDENTE = "feito", "atencao", "atual", "pendente"
+_MARCA = {FEITO: "✓", ATENCAO: "!", ATUAL: "", PENDENTE: ""}
+_LEITURA = {FEITO: "concluída", ATENCAO: "com pendências", ATUAL: "em andamento", PENDENTE: "não iniciada"}
+
+
+@dataclass(frozen=True)
+class Aparencia:
+    titulo: str
+    subtitulo: str
+    logo: str
+    rodape: str
+
+
+@cache
+def aparencia() -> Aparencia:
+    caminho = RAIZ / "config" / "interface.toml"
+    dados = tomllib.loads(caminho.read_text(encoding="utf-8")) if caminho.is_file() else {}
+    return Aparencia(
+        titulo=dados.get("titulo", "Gerador de metadados do Censo Escolar"),
+        subtitulo=dados.get("subtitulo", ""),
+        logo=dados.get("logo", ""),
+        rodape=dados.get("rodape", ""),
+    )
+
+
+@cache
+def _css() -> str:
+    return (Path(__file__).parent / "estilo.css").read_text(encoding="utf-8")
+
+
+def aplicar_estilo() -> None:
+    st.html(f"<style>{_css()}</style>")
+    logo = aparencia().logo
+    if logo and (RAIZ / logo).is_file():
+        st.logo(str(RAIZ / logo))
+
+
+def cabecalho(titulo: str, subtitulo: str = "") -> None:
+    st.html(f'<div class="etl-cabecalho" role="banner"><h1>{html.escape(titulo)}</h1>'
+            + (f"<p>{html.escape(subtitulo)}</p>" if subtitulo else "") + "</div>")
+
+
+def etapas(itens: list[tuple[str, str]]) -> None:
+    """Indicador horizontal: [(rótulo, estado)], estado em FEITO/ATENCAO/ATUAL/PENDENTE.
+
+    Cada etapa diz o estado em texto também (leitores de tela; não depende de cor).
+    """
+    partes = []
+    for i, (rotulo, estado) in enumerate(itens, start=1):
+        marca = _MARCA[estado] or str(i)
+        partes.append(f'<li class="etl-etapa {estado}" aria-label="Etapa {i}: {html.escape(rotulo)}, '
+                      f'{_LEITURA[estado]}"><span class="etl-marca">{marca}</span>{html.escape(rotulo)}</li>')
+    st.html(f'<ol class="etl-etapas">{"".join(partes)}</ol>')
+
+
+def secao(numero: int | str, titulo: str) -> None:
+    st.html(f'<div class="etl-secao"><span class="etl-numero">{numero}</span>'
+            f"<h3>{html.escape(titulo)}</h3></div>")
+
+
+def cartao_arquivo(nome: str, detalhe: str) -> None:
+    st.html(f'<div class="etl-arquivo">📄 <strong>{html.escape(nome)}</strong> '
+            f"<small>· {html.escape(detalhe)}</small></div>")
+
+
+def rodape() -> None:
+    if texto := aparencia().rodape:
+        st.html(f'<div class="etl-rodape">{html.escape(texto)}</div>')
+
+
+def tamanho_legivel(n: int) -> str:
+    for unidade in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unidade == "GB":
+            return f"{n:.0f} {unidade}" if unidade == "B" else f"{n:.1f} {unidade}".replace(".", ",")
+        n /= 1024
+    return f"{n} B"

@@ -1,0 +1,31 @@
+# Configuração do Streamlit. Em servidor, ajuste [server] (ver README.md).
+
+[server]
+# O ZIP completo do INEP passa do padrão (200 MB).
+maxUploadSize = 1024
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+# Paleta inspirada no Padrão Digital de Governo (gov.br Design System):
+# azul institucional, superfícies neutras, contraste AA nos dois temas.
+# Fontes do sistema, sem carregar nada de fora (o app não faz chamadas de rede).
+[theme]
+font = "'Rawline', 'Raleway', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+headingFont = "'Rawline', 'Raleway', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+baseRadius = "0.5rem"
+
+[theme.light]
+primaryColor = "#1351B4"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F5F8"
+textColor = "#1B1B1B"
+
+[theme.dark]
+primaryColor = "#5992ED"
+backgroundColor = "#0F1720"
+secondaryBackgroundColor = "#1A2430"
+textColor = "#EDEFF2"

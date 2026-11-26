@@ -1,0 +1,118 @@
+/* Estilo da interface: o mínimo que o tema do Streamlit (.streamlit/config.toml)
+   não cobre. Único lugar com CSS do projeto. Cores neutras (rgba sobre o fundo)
+   para funcionar no tema claro e no escuro; o azul institucional só aparece
+   com texto branco por cima. */
+
+:root {
+  --etl-azul: #1351B4;
+  --etl-azul-escuro: #0C326F;
+  --etl-verde: #168821;
+  --etl-amarelo: #B38C00;
+  --etl-cinza: rgba(127, 127, 127, 0.55);
+  --etl-borda: rgba(127, 127, 127, 0.28);
+  --etl-fundo-suave: rgba(127, 127, 127, 0.07);
+}
+
+/* Faixa de título */
+.etl-cabecalho {
+  background: linear-gradient(90deg, var(--etl-azul-escuro), var(--etl-azul));
+  color: #FFFFFF;
+  border-radius: 0.6rem;
+  padding: 1.1rem 1.4rem 1rem;
+  margin: 0 0 1.2rem;
+}
+.etl-cabecalho h1 {
+  color: #FFFFFF;
+  font-size: 1.55rem;
+  line-height: 1.25;
+  margin: 0;
+  padding: 0;
+}
+.etl-cabecalho p {
+  color: rgba(255, 255, 255, 0.88);
+  margin: 0.3rem 0 0;
+  font-size: 0.95rem;
+}
+
+/* Indicador de etapas */
+.etl-etapas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  /* o Streamlit recua listas; aqui a lista é só um contêiner */
+  padding: 0 !important;
+  margin: 0 0 1.2rem !important;
+}
+.etl-etapas li { margin: 0 !important; }
+.etl-etapa {
+  flex: 1 1 9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--etl-borda);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.88rem;
+  background: var(--etl-fundo-suave);
+}
+.etl-etapa .etl-marca {
+  flex: 0 0 auto;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: #FFFFFF;
+  background: var(--etl-cinza);
+}
+.etl-etapa.feito .etl-marca { background: var(--etl-verde); }
+.etl-etapa.atencao .etl-marca { background: var(--etl-amarelo); }
+.etl-etapa.atual { border-color: var(--etl-azul); }
+.etl-etapa.atual .etl-marca { background: var(--etl-azul); }
+
+/* Título de seção numerado */
+.etl-secao {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 1.4rem 0 0.4rem;
+}
+.etl-secao .etl-numero {
+  color: var(--etl-azul);
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+.etl-secao h3 {
+  margin: 0;
+  padding: 0;
+  font-size: 1.15rem;
+}
+
+/* Cartão de arquivo já enviado */
+.etl-arquivo {
+  border: 1px solid var(--etl-borda);
+  border-left: 4px solid var(--etl-azul);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  margin: 0.2rem 0;
+  background: var(--etl-fundo-suave);
+  font-size: 0.92rem;
+}
+.etl-arquivo small { opacity: 0.75; }
+
+.etl-rodape {
+  margin-top: 2.5rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--etl-borda);
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+@media (max-width: 640px) {
+  .etl-cabecalho h1 { font-size: 1.25rem; }
+  .etl-etapa { flex-basis: 100%; }
+}
