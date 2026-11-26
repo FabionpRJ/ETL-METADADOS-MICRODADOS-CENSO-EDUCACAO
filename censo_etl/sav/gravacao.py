@@ -6,8 +6,8 @@ from pathlib import Path
 import pandas as pd
 import pyreadstat
 
+from censo_etl.dominio.modelos import Variavel
 from censo_etl.enriquecimento import formato
-from censo_etl.leitores.dicionario import Variavel
 
 # Limites do SPSS em BYTES UTF-8. Acima deles o readstat trunca sozinho, no
 # byte exato — partindo caractere multibyte e gerando UTF-8 inválido.

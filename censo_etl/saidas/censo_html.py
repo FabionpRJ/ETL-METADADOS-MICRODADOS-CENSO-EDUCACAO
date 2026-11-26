@@ -11,8 +11,8 @@ import json
 import re
 from pathlib import Path
 
+from censo_etl.dominio.modelos import TabelaDicionario
 from censo_etl.dominio.tabelas import rotulo
-from censo_etl.leitores.dicionario import TabelaDicionario
 from censo_etl.saidas.metadata_editor import anos_coletados, nota_descontinuada
 
 TEMPLATE = Path(__file__).parent / "templates" / "censo_template.html"

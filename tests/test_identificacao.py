@@ -6,15 +6,15 @@ Uma mudança de convenção do INEP que o sistema não absorva quebra aqui.
 import pytest
 
 from censo_etl.dominio.edicao import nome_saida, nome_saida_json, nome_saida_sav, prefixo_edicao
-from censo_etl.dominio.tabelas import CHAVES, POR_CHAVE
+from censo_etl.dominio.tabelas import chaves, por_chave
 from censo_etl.insumos import classificar_nomes
 from censo_etl.insumos.leitura_csv import identificar_tabela_por_cabecalho
 from censo_etl.insumos.nomes import (
-    ASSINATURA_QUESTIONARIO,
-    ASSINATURA_TABELA,
-    LIMIAR_CADERNO,
+    assinaturas_questionario,
+    assinaturas_tabela,
     identificar_questionario,
     identificar_tabela,
+    limiar_caderno,
     pontuar_caderno,
     tokens_arquivo,
 )
@@ -133,12 +133,12 @@ def test_questionario_pelo_nome(nome, esperado):
 
 @pytest.mark.parametrize("nome", CADERNOS_SIM)
 def test_caderno_reconhecido(nome):
-    assert pontuar_caderno(nome) >= LIMIAR_CADERNO
+    assert pontuar_caderno(nome) >= limiar_caderno()
 
 
 @pytest.mark.parametrize("nome", CADERNOS_NAO)
 def test_outros_pdfs_nao_sao_caderno(nome):
-    assert pontuar_caderno(nome) < LIMIAR_CADERNO
+    assert pontuar_caderno(nome) < limiar_caderno()
 
 
 @pytest.mark.parametrize("nomes", [PACOTE_ANEXOS, PACOTE_CEB], ids=["anexos", "ceb"])
@@ -169,7 +169,7 @@ def test_tabela_pelo_cabecalho(colunas, esperado):
 def test_tokens():
     assert tokens_arquivo("ceb2025_microdados_tabela_escola") == {"escola"}
     assert tokens_arquivo("Tabela_Gestor_Escolar_2025") == {"gestor"}
-    assert sorted(ASSINATURA_TABELA) == sorted(ASSINATURA_QUESTIONARIO) == sorted(CHAVES)
+    assert sorted(assinaturas_tabela()) == sorted({c for c, _ in assinaturas_questionario()}) == sorted(chaves())
 
 
 @pytest.mark.parametrize("tabela, esperado", SAIDA.items())
@@ -184,7 +184,7 @@ def test_nomes_de_saida():
     assert nome_saida("escola", None) == "ceb_microdados_tabela_escola"
     assert prefixo_edicao(2025) == "ceb2025_"
     assert prefixo_edicao(None) == "ceb_"
-    assert all(POR_CHAVE[t].base_saida for t in CHAVES)
+    assert all(por_chave()[t].base_saida for t in chaves())
 
 
 @pytest.mark.parametrize("tabela", SAIDA)

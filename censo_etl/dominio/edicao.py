@@ -9,7 +9,7 @@ do insumo:
      │   │       │                numa tabela montada à mão, Tabela.base_saida
      │   │       └─ fixo
      │   └─ ano da edição (vazio se não determinado — nunca inventado)
-     └─ PREFIXO_EDICAO
+     └─ prefixo da edição (config/textos.toml, `prefixo_edicao`)
 """
 from __future__ import annotations
 
@@ -17,17 +17,18 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from censo_etl.dominio.tabelas import POR_CHAVE
+from censo_etl.configuracao import ativa
+from censo_etl.dominio.tabelas import por_chave
 from censo_etl.insumos.leitura_csv import primeiras_linhas
 from censo_etl.texto import sem_acento
 
-PREFIXO_EDICAO = "ceb"
 ANO_VALIDO = range(1990, 2101)
 
 
 def prefixo_edicao(ano: str | int | None) -> str:
     """`ceb2025_`, ou `ceb_` sem ano."""
-    return f"{PREFIXO_EDICAO}{ano}_" if ano else f"{PREFIXO_EDICAO}_"
+    prefixo = ativa().textos.prefixo_edicao
+    return f"{prefixo}{ano}_" if ano else f"{prefixo}_"
 
 
 def base_saida_de_aba(aba: str) -> str | None:
@@ -43,7 +44,8 @@ def nome_saida(tabela: str, ano: str | int | None, base: str | None = None) -> s
 
     `base` é o nome da aba (`base_saida_de_aba`); sem ela, o do registro."""
     if not base:
-        base = POR_CHAVE[tabela].base_saida if tabela in POR_CHAVE else f"tabela_{tabela}"
+        conhecida = por_chave().get(tabela)
+        base = conhecida.base_saida if conhecida else f"tabela_{tabela}"
     return f"{prefixo_edicao(ano)}microdados_{base}"
 
 

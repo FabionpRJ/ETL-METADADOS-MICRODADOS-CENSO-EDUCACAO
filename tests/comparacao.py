@@ -12,6 +12,35 @@ import re
 import sys
 from pathlib import Path
 
+# Mudanças INTENCIONAIS do 2.0 em relação à referência do 1.0 (docs/historico.md §9):
+#
+# 1. Avisos que mandavam editar um .py agora apontam para a configuração. O
+#    aviso da referência é reescrito antes de procurar o equivalente na nova.
+AVISOS_REESCRITOS = (
+    ("acrescente um apelido em censo_etl/tabelas.py.",
+     "acrescente um apelido em config/tabelas.toml (ou use o assistente de nova edição)."),
+    ("caso, estenda censo_etl.valores_especiais.marcadores_*:",
+     "caso, acrescente o marcador em config/valores_especiais.toml (ou use o assistente de nova edição):"),
+)
+# 2. O cache do Caderno guarda, além do que vai para o JSON, o título e a
+#    pontuação de cada casamento (chaves com "_" inicial), para a revisão.
+CHAVES_DE_BASTIDOR = ("_titulo_definicao", "_pontos_definicao", "_titulo_orientacao", "_pontos_orientacao")
+
+
+def sem_bastidor(dados):
+    if isinstance(dados, dict):
+        return {k: sem_bastidor(v) for k, v in dados.items() if k not in CHAVES_DE_BASTIDOR}
+    if isinstance(dados, list):
+        return [sem_bastidor(v) for v in dados]
+    return dados
+
+
+def reescrever_aviso(aviso: str) -> str:
+    for antigo, novo in AVISOS_REESCRITOS:
+        aviso = aviso.replace(antigo, novo)
+    return aviso
+
+
 APP = re.compile(r'(<script id="app-data" type="application/json">)(.*?)(</script>)', re.S)
 
 
@@ -75,7 +104,7 @@ def comparar_pacote(ref: Path, nova: Path, somente: set[str] | None = None) -> l
             a, b = pasta_ref / nome, pasta_nova / nome
             rot = f"{rot_cenario}/{nome}"
             if nome == "_log.txt":
-                ra, rb = avisos(a.read_text()), avisos(b.read_text())
+                ra, rb = [reescrever_aviso(x) for x in avisos(a.read_text())], avisos(b.read_text())
                 faltam = [x for x in ra if x not in rb]
                 if faltam:
                     problemas.append(f"{rot}: avisos ausentes na nova: {faltam}")
@@ -83,7 +112,7 @@ def comparar_pacote(ref: Path, nova: Path, somente: set[str] | None = None) -> l
             if nome.endswith(".json"):
                 ja, jb = json.loads(a.read_text()), json.loads(b.read_text())
                 if isinstance(ja, dict) and "_fingerprint" in ja:
-                    ja, jb = ja["dados"], jb.get("dados")
+                    ja, jb = ja["dados"], sem_bastidor(jb.get("dados"))
                 elif a.read_bytes() != b.read_bytes() and ja == jb:
                     problemas.append(f"{rot}: bytes diferentes (objeto igual)")
                 if (d := primeira_diferenca(ja, jb)):

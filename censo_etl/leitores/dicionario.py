@@ -12,6 +12,9 @@ pontuação: "Tam.(1)" e "Tamanho" equivalem), não pela posição. A posição 
 layout de 2022-2025 fica como plano B, com aviso. A matriz "Coleta por ano"
 vai da coluna "Coleta por ano" até a de notas, ou até a primeira célula da
 linha de anos que não for um ano.
+
+Os sinônimos de cabeçalho, os padrões de categoria, os tipos e o título padrão
+vêm de config/dicionario.toml; o registro de tabelas, de config/tabelas.toml.
 """
 from __future__ import annotations
 
@@ -21,11 +24,13 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from censo_etl.configuracao import ativa
 from censo_etl.dominio.edicao import base_saida_de_aba
-from censo_etl.dominio.tabelas import CHAVES, POR_CHAVE, PRIMEIRO_FID_NOVO
+from censo_etl.dominio.modelos import DiagnosticoAba, TabelaDicionario, Variavel
+from censo_etl.dominio.tabelas import chaves, por_chave, primeiro_fid_novo
 from censo_etl.erros import EntradaInvalida
 from censo_etl.insumos.nomes import (
-    ASSINATURA_TABELA,
+    assinaturas_tabela,
     chave_de_nome,
     identificar_tabela,
     melhor_assinatura,
@@ -34,27 +39,14 @@ from censo_etl.texto import espacos_normalizados, normalizar
 
 log = logging.getLogger(__name__)
 
-_CODIGO_RE = re.compile(r"^\s*(-?\d+)\s*-\s*(\S.*)$")         # "1 - Federal"
 _NOTA_CATEGORIA_RE = re.compile(r"^\s*-\s+(\S.*)$")          # "- Não se aplica a ..."
 # Nota que tem cara de código em outra notação ("1 = Federal", "2: Estadual"):
-# provável formato novo de categoria, que viraria nota sem aviso.
+# provável formato novo de categoria, que viraria nota sem aviso. Um formato
+# novo se aceita acrescentando o padrão em config/dicionario.toml.
 _CODIGO_OUTRO_FORMATO_RE = re.compile(r"^\s*-?\d+\s*[=:.)–—]\s*\S")
-TITULO_PADRAO = "Dicionário de Variáveis"
-TIPOS_CONHECIDOS = frozenset({"Num", "Char", "Data"})
-_LINHAS_PROCURA_CABECALHO = 30
 
-# Coluna → teste sobre o texto normalizado do cabeçalho, e posição no layout
-# 2022-2025 (plano B).
-_COLUNAS: dict[str, tuple] = {
-    "ordem":     (lambda t: t in {"n", "nº", "n º", "no", "n o", "numero", "ordem"}, 0),
-    "nome":      (lambda t: t.startswith("nome"), 1),
-    "descricao": (lambda t: t.startswith("descricao"), 2),
-    "tipo":      (lambda t: t == "tipo" or t.startswith("tipo "), 3),
-    "tamanho":   (lambda t: t.startswith("tam"), 4),
-    "categoria": (lambda t: t.startswith("categoria"), 5),
-    "anos":      (lambda t: t.startswith("coleta"), 6),
-}
-_ESSENCIAIS = ("ordem", "nome", "descricao")
+__all__ = ["TabelaDicionario", "Variavel", "AbaDescoberta", "ler_dicionario", "ler_aba",
+           "abas_do_dicionario", "tabelas_do_dicionario", "tabelas_em_ordem", "parse_categoria"]
 
 
 @dataclass
@@ -65,45 +57,18 @@ class _Cabecalho:
     por_posicao: list[str]            # colunas que só se acharam pela posição
 
 
-@dataclass
-class Variavel:
-    ordem: int
-    nome: str
-    descricao: str
-    tipo: str                               # "Num", "Char" ou "Data"
-    tamanho: int | float | None             # como veio da planilha
-    rotulos_valor: dict = field(default_factory=dict)   # código → rótulo
-    notas_aplicabilidade: list[str] = field(default_factory=list)
-    anos_coleta: dict[str, str | None] = field(default_factory=dict)  # "2025" → "s"/"n"
-    notas: str | None = None
-
-
-@dataclass
-class TabelaDicionario:
-    chave: str
-    titulo: str
-    variaveis: list[Variavel]
-    ano_dicionario: str | None   # última coluna de "Coleta por ano"
-    aba: str = ""                # nome da aba como está na planilha
-    alertas: list[str] = field(default_factory=list)   # verificações de plausibilidade
-    # Postos por `ler_dicionario`; None numa TabelaDicionario montada à mão,
-    # que então usa o registro de tabelas.py.
-    fid: str | None = None
-    rotulo: str | None = None        # nome da tabela: o nome da aba (`nome_de_aba`)
-    base_saida: str | None = None    # o mesmo, para os arquivos (`edicao.base_saida_de_aba`)
-
-
 def parse_categoria(texto) -> tuple[dict[int, str], list[str]]:
     """Separa a célula de categorias em `{código: rótulo}` e notas de aplicabilidade.
 
     Linha sem padrão é continuação da anterior.
     """
+    padroes = ativa().dicionario.padroes_categoria
     entradas: list[list] = []   # [tipo, código, texto]
     for linha in str(texto or "").split("\n"):
         linha = linha.rstrip()
         if not linha.strip():
             continue
-        if m := _CODIGO_RE.match(linha):
+        if m := next((m for p in padroes if (m := p.match(linha))), None):
             entradas.append(["codigo", int(m.group(1)), m.group(2).strip()])
         elif m := _NOTA_CATEGORIA_RE.match(linha):
             entradas.append(["nota", None, m.group(1).strip()])
@@ -127,23 +92,25 @@ def localizar_cabecalho(linhas: list[tuple]) -> _Cabecalho | None:
     descrição da variável); na falta, a primeira cuja 1ª célula é "N" (o layout
     antigo), com as colunas pelas posições conhecidas.
     """
-    for i, linha in enumerate(linhas[:_LINHAS_PROCURA_CABECALHO]):
+    cfg = ativa().dicionario
+    regras = cfg.colunas
+    for i, linha in enumerate(linhas[:cfg.linhas_procura_cabecalho]):
         textos = [_texto_cabecalho(v) for v in linha or ()]
         colunas: dict[str, int] = {}
-        for coluna, (casa, _) in _COLUNAS.items():
-            if (j := next((j for j, t in enumerate(textos) if t and casa(t)), None)) is not None:
+        for coluna, regra in regras.items():
+            if (j := next((j for j, t in enumerate(textos) if t and regra.casa(t)), None)) is not None:
                 colunas[coluna] = j
-        if not all(c in colunas for c in _ESSENCIAIS):
+        if not all(c in colunas for c in cfg.essenciais):
             continue
-        por_posicao = [c for c in _COLUNAS if c not in colunas]
+        por_posicao = [c for c in regras if c not in colunas]
         for c in por_posicao:
-            colunas[c] = _COLUNAS[c][1]
-        notas = next((j for j, t in enumerate(textos) if t.startswith("nota")), None)
+            colunas[c] = regras[c].posicao
+        notas = next((j for j, t in enumerate(textos) if cfg.notas.casa(t)), None)
         return _Cabecalho(i, colunas, notas, por_posicao)
     for i, linha in enumerate(linhas):
         if linha and linha[0] == "N":
-            return _Cabecalho(i, {c: pos for c, (_, pos) in _COLUNAS.items()}, None,
-                              [c for c in _COLUNAS if c != "ordem"])
+            return _Cabecalho(i, {c: r.posicao for c, r in regras.items()}, None,
+                              [c for c in regras if c != "ordem"])
     return None
 
 
@@ -158,11 +125,21 @@ def _ano(valor) -> str | None:
 
 
 def _titulo(linhas: list[tuple]) -> str:
+    padrao = ativa().dicionario.titulo_padrao
     for linha in linhas:
         for valor in linha or ():
-            if valor and TITULO_PADRAO in str(valor):
+            if valor and padrao in str(valor):
                 return espacos_normalizados(valor)
-    return TITULO_PADRAO
+    return padrao
+
+
+def _tipo(valor) -> str:
+    """Tipo da variável: célula vazia → tipo padrão; sinônimo configurado → tipo conhecido."""
+    cfg = ativa().dicionario
+    if not valor:
+        return cfg.tipo_padrao
+    tipo = str(valor).strip()
+    return cfg.sinonimos_tipo.get(tipo, tipo)
 
 
 def ler_aba(chave: str, planilha) -> TabelaDicionario:
@@ -175,6 +152,10 @@ def ler_aba(chave: str, planilha) -> TabelaDicionario:
             'com "N", "Nome da Variável" e "Descrição da Variável").')
     col = cab.colunas
     alertas: list[str] = []
+    cabecalho = linhas[cab.linha] or ()
+    diagnostico = DiagnosticoAba(colunas_por_posicao={
+        c: str(cabecalho[col[c]]).strip() if col[c] < len(cabecalho) and cabecalho[col[c]] is not None else ""
+        for c in cab.por_posicao})
     if cab.por_posicao:
         alertas.append("coluna(s) sem cabeçalho reconhecível, lidas pela posição do layout "
                        f"2022-2025: {', '.join(cab.por_posicao)}")
@@ -208,7 +189,7 @@ def ler_aba(chave: str, planilha) -> TabelaDicionario:
             ordem=int(celula(linha, "ordem")),
             nome=nome,
             descricao=espacos_normalizados(celula(linha, "descricao") or ""),
-            tipo=str(tipo).strip() if tipo else "Num",
+            tipo=_tipo(tipo),
             tamanho=tamanho if isinstance(tamanho, (int, float)) else None,
             rotulos_valor=rotulos,
             notas_aplicabilidade=notas_aplicabilidade,
@@ -225,15 +206,20 @@ def ler_aba(chave: str, planilha) -> TabelaDicionario:
         variaveis=variaveis,
         ano_dicionario=colunas_ano[-1][1] if colunas_ano else None,
         aba=aba,
-        alertas=alertas + verificar_plausibilidade(variaveis),
+        alertas=alertas + verificar_plausibilidade(variaveis, diagnostico),
+        diagnostico=diagnostico,
     )
     for alerta in tabela.alertas:
         log.warning('Aba "%s" do dicionário: %s.', aba.strip(), alerta)
     return tabela
 
 
-def verificar_plausibilidade(variaveis: list[Variavel]) -> list[str]:
-    """O que, numa aba lida sem erro, indica leitura errada ou formato novo."""
+def verificar_plausibilidade(variaveis: list[Variavel], diagnostico: DiagnosticoAba | None = None) -> list[str]:
+    """O que, numa aba lida sem erro, indica leitura errada ou formato novo.
+
+    `diagnostico`, se dado, recebe os mesmos fatos em forma estruturada."""
+    diagnostico = diagnostico if diagnostico is not None else DiagnosticoAba()
+    tipos_conhecidos = ativa().dicionario.tipos_conhecidos
     alertas = []
     if not variaveis:
         alertas.append("nenhuma variável lida (aba vazia, truncada ou com layout novo)")
@@ -241,9 +227,13 @@ def verificar_plausibilidade(variaveis: list[Variavel]) -> list[str]:
     for v in variaveis:
         contagem[v.nome] = contagem.get(v.nome, 0) + 1
     if duplicadas := sorted(n for n, k in contagem.items() if k > 1):
+        diagnostico.nomes_repetidos = duplicadas
         alertas.append(f"{len(duplicadas)} nome(s) de variável repetido(s): {_amostra(duplicadas)}")
-    if estranhos := sorted({v.tipo for v in variaveis} - TIPOS_CONHECIDOS):
-        alertas.append(f"tipo(s) fora de {'/'.join(sorted(TIPOS_CONHECIDOS))}: {_amostra(estranhos)}")
+    if estranhos := sorted({v.tipo for v in variaveis} - tipos_conhecidos):
+        diagnostico.tipos_desconhecidos = estranhos
+        alertas.append(f"tipo(s) fora de {'/'.join(sorted(tipos_conhecidos))}: {_amostra(estranhos)}")
+    diagnostico.categorias_suspeitas = [
+        (v.nome, n) for v in variaveis for n in v.notas_aplicabilidade if _CODIGO_OUTRO_FORMATO_RE.match(n)]
     if suspeitas := [v.nome for v in variaveis
                      if any(_CODIGO_OUTRO_FORMATO_RE.match(n) for n in v.notas_aplicabilidade)]:
         alertas.append(f"{len(suspeitas)} variável(is) com categoria em formato não reconhecido "
@@ -291,6 +281,7 @@ def descobrir_abas(wb) -> list[AbaDescoberta]:
     """
     descobertas: list[AbaDescoberta] = []
     usadas: dict[str, str] = {}
+    conhecidas = por_chave()
     n_novas = 0
     for ws in wb.worksheets:
         aba = str(ws.title)
@@ -327,8 +318,8 @@ def descobrir_abas(wb) -> list[AbaDescoberta]:
 
         chave = identificar_tabela(aba.strip())
         if chave and chave not in usadas:
-            t = POR_CHAVE[chave]
-            pelo_nome = melhor_assinatura(aba.strip(), ASSINATURA_TABELA)[0] == chave
+            t = conhecidas[chave]
+            pelo_nome = melhor_assinatura(aba.strip(), assinaturas_tabela())[0] == chave
             motivo = ("nome casa com a tabela " if pelo_nome
                       else "equivale, em publicação anterior, à tabela ") + t.rotulo
             descobertas.append(AbaDescoberta(aba, chave, True, t.fid, nome_de_aba(aba), motivo, n,
@@ -336,15 +327,15 @@ def descobrir_abas(wb) -> list[AbaDescoberta]:
             usadas[chave] = aba
             continue
 
-        motivo = (f'a tabela {POR_CHAVE[chave].rotulo} já veio da aba "{usadas[chave]}"' if chave
+        motivo = (f'a tabela {conhecidas[chave].rotulo} já veio da aba "{usadas[chave]}"' if chave
                   else "nome não casa com nenhuma tabela conhecida")
         base = chave_de_nome(aba) or f"aba_{len(descobertas) + 1}"
         nova, k = base, 2
-        while nova in POR_CHAVE or nova in usadas:
+        while nova in conhecidas or nova in usadas:
             nova, k = f"{base}_{k}", k + 1
         usadas[nova] = aba
         descobertas.append(AbaDescoberta(
-            aba, nova, False, f"F{PRIMEIRO_FID_NOVO + n_novas}",
+            aba, nova, False, f"F{primeiro_fid_novo() + n_novas}",
             nome_de_aba(aba), motivo, n, ano_matriz, variaveis, base_saida_de_aba(aba)))
         n_novas += 1
     return descobertas
@@ -352,17 +343,21 @@ def descobrir_abas(wb) -> list[AbaDescoberta]:
 
 def _ordem(d: AbaDescoberta) -> tuple[int, int]:
     """Conhecidas na ordem canônica; novas depois, na ordem do dicionário."""
-    return (CHAVES.index(d.chave), 0) if d.conhecida else (len(CHAVES), int(d.fid[1:]))
+    ordem = chaves()
+    return (ordem.index(d.chave), 0) if d.conhecida else (len(ordem), int(d.fid[1:]))
 
 
-def ler_dicionario(caminho: Path) -> dict[str, TabelaDicionario]:
+def ler_dicionario(fonte: Path | bytes) -> dict[str, TabelaDicionario]:
     """Todas as tabelas do dicionário: as conhecidas na ordem canônica, as novas depois.
 
-    Abas que não são tabela são avisadas e ignoradas; tabelas novas, avisadas.
+    `fonte`: caminho, `bytes` ou file-like. Abas que não são tabela são avisadas
+    e ignoradas; tabelas novas, avisadas.
     """
     import openpyxl
 
-    wb = openpyxl.load_workbook(caminho, data_only=True)
+    if isinstance(fonte, (bytes, bytearray, memoryview)):
+        fonte = io.BytesIO(bytes(fonte))
+    wb = openpyxl.load_workbook(fonte, data_only=True)
     tabelas: dict[str, TabelaDicionario] = {}
     for d in tabelas_em_ordem(_registrar(descobrir_abas(wb))):
         tabela = ler_aba(d.chave, wb[d.aba])
@@ -378,7 +373,8 @@ def _registrar(descobertas: list[AbaDescoberta]) -> list[AbaDescoberta]:
         elif not d.conhecida:
             log.warning('Aba "%s" do dicionário (%s) vira a tabela nova "%s" (%s, %s): sem '
                         "questionário nem seções do Caderno associados. Se ela equivale a uma "
-                        "tabela conhecida, acrescente um apelido em censo_etl/tabelas.py.",
+                        "tabela conhecida, acrescente um apelido em config/tabelas.toml (ou use "
+                        "o Assistente de nova edição).",
                         d.aba.strip(), d.motivo, d.chave, d.rotulo, d.fid)
         elif d.motivo.startswith("equivale"):
             log.info('  Aba "%s" tratada como %s (%s): %s.', d.aba.strip(), d.rotulo, d.fid, d.motivo)

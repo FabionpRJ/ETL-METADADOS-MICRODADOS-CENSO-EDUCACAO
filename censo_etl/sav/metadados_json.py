@@ -6,18 +6,33 @@ import logging
 from pathlib import Path
 
 from censo_etl.dominio.edicao import nome_saida_sav
-from censo_etl.insumos.nomes import identificar_tabela
-from censo_etl.leitores.dicionario import Variavel
+from censo_etl.dominio.modelos import Variavel
+from censo_etl.insumos.nomes import chave_de_nome, identificar_tabela
 
 log = logging.getLogger(__name__)
+SUFIXO_JSON = "_import_metadata_editor.json"
+
+
+def chave_do_json(caminho: Path) -> str | None:
+    """Tabela de um JSON gerado, sem precisar do ano: a conhecida pelo nome ou,
+    para uma tabela nova (F7…), as palavras úteis do nome ("avaliacao")."""
+    return identificar_tabela(caminho.name) or chave_de_nome(caminho.name[:-len(SUFIXO_JSON)]) or None
+
+
+def listar_jsons(pasta: Path) -> dict[str, Path]:
+    """`{tabela: JSON}` de todos os `*_import_metadata_editor.json` de `pasta`."""
+    if not pasta.is_dir():
+        return {}
+    achados: dict[str, Path] = {}
+    for caminho in sorted(pasta.glob(f"*{SUFIXO_JSON}")):
+        if (chave := chave_do_json(caminho)) and chave not in achados:
+            achados[chave] = caminho
+    return achados
 
 
 def encontrar_json(tabela: str, pasta: Path) -> Path | None:
     """O `*_import_metadata_editor.json` da tabela em `pasta`, sem precisar do ano."""
-    if not pasta.is_dir():
-        return None
-    return next((p for p in sorted(pasta.glob("*_import_metadata_editor.json"))
-                 if identificar_tabela(p.name) == tabela), None)
+    return listar_jsons(pasta).get(tabela)
 
 
 def carregar_variaveis(caminho_json: Path) -> list[Variavel]:

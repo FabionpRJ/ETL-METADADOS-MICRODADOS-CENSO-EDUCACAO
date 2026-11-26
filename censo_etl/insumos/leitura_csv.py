@@ -11,18 +11,15 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from censo_etl.insumos.nomes import ASSINATURA_TABELA, melhor_assinatura
+from censo_etl.configuracao import ativa
+from censo_etl.insumos.nomes import assinaturas_tabela, melhor_assinatura
 
 log = logging.getLogger(__name__)
 
 # latin-1 decodifica qualquer byte: é a rede de segurança, sempre por último.
 ENCODINGS_CANDIDATOS = ("utf-8-sig", "utf-8", "cp1252", "latin-1")
-DELIMITADORES = (";", ",", "\t", "|")
-
-# Containment mínimo do cabeçalho nas variáveis do dicionário e margem sobre a
-# 2ª colocada (as seis tabelas compartilham o bloco de colunas geográficas).
-LIMIAR_COLUNAS = 0.60
-MARGEM_COLUNAS = 0.15
+# Delimitadores, containment mínimo do cabeçalho nas variáveis do dicionário e
+# margem sobre a 2ª colocada: config/identificacao.toml, seção [csv].
 
 
 def detectar_encoding(caminho: Path) -> str:
@@ -52,7 +49,7 @@ def detectar_delimitador(caminho: Path, encoding: str) -> str:
 
 def delimitador_da_linha(cabecalho: str) -> str:
     fora_de_aspas = re.sub(r'"[^"]*"', "", cabecalho)
-    contagem = {c: fora_de_aspas.count(c) for c in DELIMITADORES}
+    contagem = {c: fora_de_aspas.count(c) for c in ativa().identificacao.delimitadores}
     melhor = max(contagem, key=lambda c: (contagem[c], c == ";"))
     return melhor if contagem[melhor] else ";"
 
@@ -114,7 +111,8 @@ def identificar_tabela_por_cabecalho(
         return None, 0.0
     melhor_pontos, melhor = pontuadas[0]
     segundo = pontuadas[1][0] if len(pontuadas) > 1 else 0.0
-    if melhor_pontos < LIMIAR_COLUNAS or melhor_pontos - segundo < MARGEM_COLUNAS:
+    ident = ativa().identificacao
+    if melhor_pontos < ident.csv_limiar_colunas or melhor_pontos - segundo < ident.csv_margem_colunas:
         return None, melhor_pontos
     return melhor, melhor_pontos
 
@@ -146,7 +144,7 @@ def resolver_csvs(
     if not pasta or not pasta.is_dir():
         return resolucao
     for csv in sorted(pasta.rglob("*.csv")):
-        por_nome, pontos_nome = melhor_assinatura(csv.name, ASSINATURA_TABELA)
+        por_nome, pontos_nome = melhor_assinatura(csv.name, assinaturas_tabela())
         por_conteudo, pontos_conteudo = None, 0.0
         if variaveis_por_tabela:
             try:

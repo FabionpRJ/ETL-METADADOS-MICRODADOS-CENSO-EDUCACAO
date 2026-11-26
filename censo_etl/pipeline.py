@@ -5,18 +5,27 @@
 
 Só o dicionário é obrigatório. O dicionário é sempre lido inteiro: o recorte
 (`tabelas_alvo`) vale só para os JSONs e o relatório; o censo.html recebe tudo
-o que foi fornecido. O progresso vai para o logger `censo_etl`; os avisos
-também são devolvidos em `ResultadoExecucao.avisos`.
+o que foi fornecido. O progresso vai para o logger `censo_etl` e, se dado,
+para o callback `progresso(fração, mensagem)`; os avisos também são
+devolvidos em `ResultadoExecucao.avisos`.
+
+O que este módulo NÃO faz: detectar o ano (quem chama aplica
+`edicao.detectar_ano_em_cascata` e passa `ano`), escolher a configuração
+(quem chama passa `configuracao`, senão vale a ativa) nem empacotar o zip
+(`servico.empacotar`).
 """
 from __future__ import annotations
 
 import contextlib
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from censo_etl import cache
+from censo_etl import cache, configuracao
+from censo_etl.configuracao import Configuracao
 from censo_etl.dominio.edicao import nome_censo_html, prefixo_edicao
+from censo_etl.dominio.modelos import TabelaDicionario
 from censo_etl.dominio.tabelas import rotulo
 from censo_etl.enriquecimento.casamento import (
     mapear_conceitos_por_variavel,
@@ -25,9 +34,9 @@ from censo_etl.enriquecimento.casamento import (
     rotulo_conceito,
 )
 from censo_etl.enriquecimento.valores_especiais import IMPUTACAO, parece_sentinela, separar_codigos_especiais
-from censo_etl.erros import EntradaInvalida
-from censo_etl.insumos.pacote import localizar_questionario
-from censo_etl.leitores.dicionario import TabelaDicionario, ler_dicionario
+from censo_etl.erros import EntradaInvalida, ProcessamentoCancelado
+from censo_etl.insumos.pacote import localizar_questionarios
+from censo_etl.leitores.dicionario import ler_dicionario
 from censo_etl.leitores.pdf.caderno_conceitos import extrair_conceitos
 from censo_etl.leitores.pdf.caderno_quadros import extrair_quadros
 from censo_etl.leitores.pdf.caderno_secoes import extrair_secoes
@@ -37,6 +46,12 @@ from censo_etl.saidas.metadata_editor import EnriquecimentoVariavel, gravar_json
 from censo_etl.saidas.relatorio import LinhaRelatorio, gravar_relatorio
 
 log = logging.getLogger(__name__)
+
+Progresso = Callable[[float, str], None]
+Cancelar = Callable[[], bool]
+
+# Fração do progresso ao fim de cada etapa (o Caderno é, de longe, a mais lenta).
+_FRACAO_DICIONARIO, _FRACAO_CADERNO, _FRACAO_HTML, _FRACAO_TABELAS = 0.05, 0.75, 0.80, 0.98
 
 
 @dataclass
@@ -51,6 +66,12 @@ class ResultadoTabela:
     n_com_conceito: int
     n_imputacao: int
     n_nao_resposta: int
+    # Para a exploração e a revisão na interface (não vão para disco).
+    tabela: TabelaDicionario | None = field(default=None, repr=False)
+    enriquecimento: dict[str, EnriquecimentoVariavel] = field(default_factory=dict, repr=False)
+    pontos_questao: dict[str, float] = field(default_factory=dict, repr=False)
+    pontos_conceito: dict[str, float] = field(default_factory=dict, repr=False)
+    questionarios: list[str] = field(default_factory=list)   # nomes dos PDFs usados
 
 
 @dataclass
@@ -61,6 +82,7 @@ class ResultadoExecucao:
     relatorio: Path | None = None
     tabelas: list[ResultadoTabela] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
+    configuracao: tuple[str, ...] = ()        # arquivos de configuração aplicados
 
 
 @dataclass
@@ -80,13 +102,42 @@ def gerar_metadados(
     tabelas_alvo: list[str] | None = None,
     gerar_html: bool = True,
     incluir_questionarios: bool = True,
+    configuracao: Configuracao | None = None,
+    progresso: Progresso | None = None,
+    cancelar: Cancelar | None = None,
 ) -> ResultadoExecucao:
-    """Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano)."""
-    with _coletar_avisos() as avisos:
+    """Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
+
+    `configuracao` (padrão: a ativa) vale durante toda a execução. `cancelar()`
+    é consultado entre as etapas; se devolver True, levanta
+    `ProcessamentoCancelado`.
+    """
+    etapas = _Etapas(progresso, cancelar)
+    with configuracao_ativa(configuracao) as cfg, _coletar_avisos() as avisos:
         resultado = _executar(caminho_dicionario, pasta_saida, pasta_questionarios,
-                              caminho_caderno, ano, tabelas_alvo, gerar_html, incluir_questionarios)
+                              caminho_caderno, ano, tabelas_alvo, gerar_html, incluir_questionarios,
+                              cfg, etapas)
     resultado.avisos = avisos
+    resultado.configuracao = cfg.origens
+    etapas.avancar(1.0, "Concluído")
     return resultado
+
+
+def configuracao_ativa(cfg: Configuracao | None):
+    return configuracao.usar(cfg)
+
+
+class _Etapas:
+    """Progresso e cancelamento: o pipeline só diz onde está."""
+
+    def __init__(self, progresso: Progresso | None, cancelar: Cancelar | None) -> None:
+        self.progresso, self.cancelar = progresso, cancelar
+
+    def avancar(self, fracao: float, mensagem: str) -> None:
+        if self.cancelar and self.cancelar():
+            raise ProcessamentoCancelado("Processamento cancelado pelo usuário.")
+        if self.progresso:
+            self.progresso(fracao, mensagem)
 
 
 def _executar(
@@ -98,9 +149,12 @@ def _executar(
     tabelas_alvo: list[str] | None,
     gerar_html: bool,
     incluir_questionarios: bool,
+    cfg: Configuracao,
+    etapas: _Etapas,
 ) -> ResultadoExecucao:
     if not caminho_dicionario.exists():
         raise EntradaInvalida(f'Arquivo não encontrado: "{caminho_dicionario}"')
+    etapas.avancar(0.0, "Lendo o dicionário de variáveis")
     log.info('Lendo dicionário: "%s"', caminho_dicionario)
     if ano:
         log.info("  Edição: %s — saída como %smicrodados_tabela_*", ano, prefixo_edicao(ano))
@@ -112,11 +166,13 @@ def _executar(
     pasta_saida.mkdir(parents=True, exist_ok=True)
     resultado = ResultadoExecucao(ano=ano)
 
+    etapas.avancar(_FRACAO_DICIONARIO, "Lendo o Caderno de Conceitos")
     leitor = LeitorQuestionarios()
-    pdf_por_tabela = _localizar_questionarios(pasta_questionarios, todas, alvo)
-    caderno = _ler_caderno(caminho_caderno, pasta_saida, todas)
+    pdfs_por_tabela = _localizar_questionarios(pasta_questionarios, todas, alvo)
+    caderno = _ler_caderno(caminho_caderno, pasta_saida, todas, cfg)
 
-    questionarios_html = _questionarios_html(pdf_por_tabela, leitor) if incluir_questionarios else []
+    etapas.avancar(_FRACAO_CADERNO, "Lendo os questionários e gerando o censo.html")
+    questionarios_html = _questionarios_html(pdfs_por_tabela, leitor) if incluir_questionarios else []
     if not incluir_questionarios:
         log.info("  Questionários (PDF) não serão incluídos no censo.html.")
     if gerar_html:
@@ -126,22 +182,29 @@ def _executar(
         log.info("  Geração de censo.html desativada pelo usuário.")
 
     variaveis_por_tabela = {chave: t.variaveis for chave, t in todas.items()}
-    conceito_por_variavel = mapear_conceitos_por_variavel(caderno.conceitos, variaveis_por_tabela)
+    pontos_conceito: dict[str, dict[str, float]] = {}
+    conceito_por_variavel = mapear_conceitos_por_variavel(caderno.conceitos, variaveis_por_tabela,
+                                                          pontos_conceito)
     if caderno.conceitos:
         log.info("  Conceitos casados a %d variável(is) em %d tabela(s) (var_concept).",
                  sum(len(m) for m in conceito_por_variavel.values()), len(conceito_por_variavel))
 
     linhas_relatorio: list[LinhaRelatorio] = []
-    for chave, tabela in alvo.items():
-        pdf = pdf_por_tabela.get(chave)
-        questoes = [p["texto"] for p in leitor.perguntas(pdf)] if pdf else []
+    for i, (chave, tabela) in enumerate(alvo.items()):
+        etapas.avancar(_FRACAO_HTML + (_FRACAO_TABELAS - _FRACAO_HTML) * i / len(alvo),
+                       f"Gerando o JSON de {tabela.rotulo or rotulo(chave)}")
+        pdfs = pdfs_por_tabela.get(chave, [])
+        questoes = [p["texto"] for pdf in pdfs for p in leitor.perguntas(pdf)]
         resumo, linhas = _processar_tabela(
             tabela, pasta_saida, ano, questoes,
             caderno.secoes_por_variavel.get(chave, {}), conceito_por_variavel.get(chave, {}))
+        resumo.pontos_conceito = pontos_conceito.get(chave, {})
+        resumo.questionarios = [pdf.name for pdf in pdfs]
         resultado.tabelas.append(resumo)
         resultado.jsons.append(resumo.json)
         linhas_relatorio.extend(linhas)
 
+    etapas.avancar(_FRACAO_TABELAS, "Gravando o relatório de casamento")
     resultado.relatorio = gravar_relatorio(linhas_relatorio, pasta_saida, ano)
     if resultado.relatorio:
         log.info("  Relatório de casamento: %s (%d linhas) — revise antes de publicar.",
@@ -171,29 +234,35 @@ def _ler_e_recortar(
     return todas, alvo
 
 
-def _localizar_questionarios(pasta: Path | None, todas: dict, alvo: dict) -> dict[str, Path]:
-    """PDF de cada tabela do dicionário (os de fora do recorte vão para o censo.html)."""
+def _localizar_questionarios(pasta: Path | None, todas: dict, alvo: dict) -> dict[str, list[Path]]:
+    """PDFs de cada tabela do dicionário (os de fora do recorte vão para o censo.html)."""
     if pasta is None or not pasta.is_dir():
         log.warning("Pasta de questionários não informada; var_qstn_qstnlit ficará vazio.")
         return {}
     log.info('Questionários: "%s"', pasta.resolve())
     pdfs = {}
     for chave in todas:
-        if pdf := localizar_questionario(pasta, chave):
-            pdfs[chave] = pdf
+        if achados := localizar_questionarios(pasta, chave):
+            pdfs[chave] = achados
         elif chave in alvo:
             log.warning("Questionário PDF não encontrado para %s.", chave)
     return pdfs
 
 
-def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict) -> _FontesCaderno:
+def _impressao_casamento(cfg: Configuracao) -> str:
+    """O que da configuração muda o mapa por seção do Caderno; vazio se for o padrão."""
+    secoes = ("tabelas", "casamento")
+    return "" if configuracao.e_padrao(cfg, *secoes) else cfg.impressao(*secoes)
+
+
+def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict, cfg: Configuracao) -> _FontesCaderno:
     """As duas leituras do Caderno, cada uma com seu cache versionado."""
     variaveis = {chave: t.variaveis for chave, t in todas.items()}
     nomes = {chave: [v.nome for v in vs] for chave, vs in variaveis.items()}
 
     log.info("Metadados do Caderno de Conceitos:")
     caminho_cache = pasta_saida / cache.CACHE_SECOES
-    impressao = cache.impressao_digital(caminho, nomes)
+    impressao = cache.impressao_digital(caminho, nomes, _impressao_casamento(cfg))
     secoes = cache.ler(caminho_cache, impressao)
     if secoes is not None:
         log.info("  Metadados do Caderno já estruturados: %s (leitura do PDF dispensada)", caminho_cache.name)
@@ -229,15 +298,16 @@ def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict) -> _Fonte
     return _FontesCaderno(secoes or {}, conceitos, quadros)
 
 
-def _questionarios_html(pdf_por_tabela: dict[str, Path], leitor: LeitorQuestionarios) -> list[dict]:
+def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios) -> list[dict]:
     """Um bloco por PDF (o de Turma serve duas tabelas e aparece uma vez)."""
     blocos, vistos = [], set()
-    for chave, pdf in pdf_por_tabela.items():
-        if pdf.name in vistos:
-            continue
-        vistos.add(pdf.name)
-        if perguntas := leitor.perguntas(pdf):
-            blocos.append(montar_questionario(chave, pdf, perguntas))
+    for chave, pdfs in pdfs_por_tabela.items():
+        for i, pdf in enumerate(pdfs):
+            if pdf.name in vistos:
+                continue
+            vistos.add(pdf.name)
+            if perguntas := leitor.perguntas(pdf):
+                blocos.append(montar_questionario(chave if i == 0 else f"{chave}_{i + 1}", pdf, perguntas))
     if blocos:
         log.info("  Questionários estruturados: %d pergunta(s) em %d questionário(s).",
                  sum(len(b["perguntas"]) for b in blocos), len(blocos))
@@ -261,6 +331,47 @@ def _gravar_censo_html(destino: Path, caderno: _FontesCaderno,
     return caminho
 
 
+def enriquecer(
+    tabela: TabelaDicionario, questoes: list[str], caderno: dict[str, dict], conceitos: dict[str, dict]
+) -> tuple[dict[str, EnriquecimentoVariavel], dict[str, float]]:
+    """Enriquecimento de cada variável e a pontuação da questão casada.
+
+    O casamento com as questões (caro: variáveis × questões) é resolvido uma
+    vez e reaproveitado no JSON, no log e no relatório."""
+    casamento = {v.nome: melhor_questao(v.descricao, questoes) for v in tabela.variaveis}
+    enriquecimento = {
+        v.nome: EnriquecimentoVariavel(casamento[v.nome][0], caderno.get(v.nome), conceitos.get(v.nome))
+        for v in tabela.variaveis
+    }
+    return enriquecimento, {nome: pontos for nome, (q, pontos) in casamento.items() if q}
+
+
+def linhas_do_relatorio(
+    tabela: TabelaDicionario, enriquecimento: dict[str, EnriquecimentoVariavel],
+    pontos_questao: dict[str, float], revisao: dict[str, str] | None = None,
+) -> list[LinhaRelatorio]:
+    """Uma linha por variável. `revisao` ({variável: resumo}) preenche a coluna
+    de revisão manual, que só existe quando houve revisão."""
+    linhas = []
+    for v in tabela.variaveis:
+        _, especiais = separar_codigos_especiais(v.rotulos_valor)
+        extra = enriquecimento.get(v.nome) or EnriquecimentoVariavel()
+        linha = LinhaRelatorio(
+            tabela=tabela.chave,
+            variavel=v.nome,
+            descricao=v.descricao,
+            conceito=rotulo_conceito((extra.conceito or {}).get("conceito", "")),
+            tem_var_txt="sim" if (extra.caderno or {}).get("var_txt") else "",
+            questao=extra.questao,
+            score_questao=f"{pontos_questao[v.nome]:.3f}" if extra.questao else "",
+            valores_especiais=" ".join(f"{c}={tipo}" for c, (tipo, _) in sorted(especiais.items())),
+        )
+        if revisao is not None:
+            linha.revisao = revisao.get(v.nome, "")
+        linhas.append(linha)
+    return linhas
+
+
 def _processar_tabela(
     tabela: TabelaDicionario,
     pasta_saida: Path,
@@ -269,16 +380,11 @@ def _processar_tabela(
     caderno: dict[str, dict],
     conceitos: dict[str, dict],
 ) -> tuple[ResultadoTabela, list[LinhaRelatorio]]:
-    """JSON da tabela, linhas do relatório e avisos. O casamento com as questões
-    (caro: variáveis × questões) é resolvido uma vez e reaproveitado."""
-    casamento = {v.nome: melhor_questao(v.descricao, questoes) for v in tabela.variaveis}
-    enriquecimento = {
-        v.nome: EnriquecimentoVariavel(casamento[v.nome][0], caderno.get(v.nome), conceitos.get(v.nome))
-        for v in tabela.variaveis
-    }
+    """JSON da tabela, linhas do relatório e avisos."""
+    enriquecimento, pontos_questao = enriquecer(tabela, questoes, caderno, conceitos)
     caminho = gravar_json(tabela, pasta_saida, ano, enriquecimento)
+    linhas = linhas_do_relatorio(tabela, enriquecimento, pontos_questao)
 
-    linhas: list[LinhaRelatorio] = []
     n_imputacao = n_nao_resposta = 0
     sentinelas_sem_marcador: list[str] = []
     for v in tabela.variaveis:
@@ -286,24 +392,14 @@ def _processar_tabela(
         n_imputacao += sum(1 for tipo, _ in especiais.values() if tipo == IMPUTACAO)
         n_nao_resposta += sum(1 for tipo, _ in especiais.values() if tipo != IMPUTACAO)
         sentinelas_sem_marcador += [f"{v.nome}:{c}=“{r[:60]}”" for c, r in reais.items() if parece_sentinela(c)]
-        questao, pontos = casamento[v.nome]
-        linhas.append(LinhaRelatorio(
-            tabela=tabela.chave,
-            variavel=v.nome,
-            descricao=v.descricao,
-            conceito=rotulo_conceito((conceitos.get(v.nome) or {}).get("conceito", "")),
-            tem_var_txt="sim" if caderno.get(v.nome, {}).get("var_txt") else "",
-            questao=questao,
-            score_questao=f"{pontos:.3f}" if questao else "",
-            valores_especiais=" ".join(f"{c}={tipo}" for c, (tipo, _) in sorted(especiais.items())),
-        ))
 
     resumo = ResultadoTabela(
         chave=tabela.chave, rotulo=tabela.rotulo or rotulo(tabela.chave), json=caminho,
         n_variaveis=len(tabela.variaveis),
-        n_questoes=len(questoes), n_com_questao=sum(1 for q, _ in casamento.values() if q),
+        n_questoes=len(questoes), n_com_questao=len(pontos_questao),
         n_com_caderno=len(caderno), n_com_conceito=len(conceitos),
         n_imputacao=n_imputacao, n_nao_resposta=n_nao_resposta,
+        tabela=tabela, enriquecimento=enriquecimento, pontos_questao=pontos_questao,
     )
     _registrar_tabela(resumo, sentinelas_sem_marcador)
     return resumo, linhas
@@ -340,7 +436,8 @@ def _registrar_tabela(r: ResultadoTabela, sentinelas_sem_marcador: list[str]) ->
         extra = len(sentinelas_sem_marcador) - 5
         log.warning("%s: %d código(s) com forma de sentinela seguem valendo como CATEGORIA REAL "
                     "porque o rótulo não casou com nenhum marcador conhecido — confira e, se for o "
-                    "caso, estenda censo_etl.enriquecimento.valores_especiais.MARCADORES_*: %s%s",
+                    "caso, acrescente o marcador em config/valores_especiais.toml (ou use o "
+                    "Assistente de nova edição): %s%s",
                     nome, len(sentinelas_sem_marcador), "; ".join(sentinelas_sem_marcador[:5]),
                     f" (+{extra})" if extra > 0 else "")
 

@@ -15,6 +15,7 @@ from censo_etl.insumos.pacote import (  # noqa: F401
     listar_zip,
     localizar_insumos,
     localizar_questionario,
+    localizar_questionarios,
     nome_legivel,
     pasta_dominante,
     primeira_linha_zip,

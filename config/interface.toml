@@ -1,0 +1,8 @@
+# Aparência da interface (não afeta os metadados gerados).
+
+titulo = "Gerador de metadados do Censo Escolar"
+subtitulo = "Dicionário, Caderno de Conceitos e questionários do INEP → World Bank Metadata Editor"
+# Caminho de uma imagem (PNG/SVG) para o topo da barra lateral, relativo à raiz
+# do projeto. Use só uma marca que você tenha autorização para usar.
+logo = ""
+rodape = "ETL_2.0 · uso interno · os insumos não saem desta máquina"

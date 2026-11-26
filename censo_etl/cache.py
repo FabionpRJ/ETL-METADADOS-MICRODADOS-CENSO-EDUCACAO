@@ -17,15 +17,21 @@ log = logging.getLogger(__name__)
 # Versão do FORMATO gravado. Suba ao mudar as chaves:
 #   1 → var_txt / var_notes / var_qstn_ivuinstr
 #   2 → var_notes renomeada para var_destaque
-VERSAO_CACHE_CADERNO = "2"
+#   3 → (2.0) título e pontuação do casamento em chaves com "_" inicial
+VERSAO_CACHE_CADERNO = "3"
 
 CACHE_SECOES = "caderno_conceitos_metadados.json"
 CACHE_CONCEITOS = "censo_html_dados.json"
 
 
-def impressao_digital(caminho_pdf: Path | None, nomes_por_tabela: dict[str, list[str]] | None = None) -> str:
-    """SHA-256 (16 hex) da versão do formato, dos bytes do PDF e dos nomes de variáveis."""
+def impressao_digital(caminho_pdf: Path | None, nomes_por_tabela: dict[str, list[str]] | None = None,
+                      configuracao: str = "") -> str:
+    """SHA-256 (16 hex) da versão do formato, dos bytes do PDF, dos nomes de
+    variáveis e, se a configuração que afeta o casamento não for a padrão, da
+    impressão dela (`configuracao`; vazio = padrão)."""
     h = hashlib.sha256(VERSAO_CACHE_CADERNO.encode("utf-8"))
+    if configuracao:
+        h.update(configuracao.encode("utf-8"))
     if caminho_pdf and Path(caminho_pdf).is_file():
         h.update(Path(caminho_pdf).read_bytes())
     else:

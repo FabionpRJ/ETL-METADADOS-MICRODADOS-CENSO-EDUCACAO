@@ -13,11 +13,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from censo_etl.insumos.nomes import (
-    ASSINATURA_QUESTIONARIO,
-    LIMIAR_CADERNO,
-    LIMIAR_NOME,
+    assinaturas_questionario,
     identificar_questionario,
     identificar_tabela,
+    limiar_caderno,
+    limiar_nome,
     nome_nao_e_caderno,
     pontuar_assinatura,
     pontuar_caderno,
@@ -75,7 +75,7 @@ def classificar_nomes(nomes) -> NomesClassificados:
         pontos = pontuar_caderno(Path(n).name)
         if pontos > melhor:
             achados.caderno, melhor = n, pontos
-    if melhor < LIMIAR_CADERNO:
+    if melhor < limiar_caderno():
         achados.caderno = None
 
     achados.questionarios = [n for n in pdfs if identificar_questionario(Path(n).name)]
@@ -138,18 +138,34 @@ def localizar_insumos(raiz: Path) -> InsumosLocalizados:
     )
 
 
-def localizar_questionario(pasta: Path | None, tabela: str) -> Path | None:
-    """PDF de questionário da tabela em `pasta`; vence a maior pontuação de nome
+def localizar_questionarios(pasta: Path | None, tabela: str) -> list[Path]:
+    """PDFs de questionário da tabela em `pasta`, um por assinatura configurada
+    (config/tabelas.toml, `questionarios`), na ordem da configuração e sem
+    repetir. Para cada assinatura vence a maior pontuação de nome
     ("quest_escola" 1.00 ganha de "cadastro_escola_nova" 0.33)."""
-    assinatura = ASSINATURA_QUESTIONARIO.get(tabela)
-    if not pasta or not pasta.is_dir() or not assinatura:
-        return None
-    melhor, melhor_pontos = None, 0.0
-    for pdf in sorted(pasta.rglob("*.pdf")):
-        pontos = pontuar_assinatura(tokens_arquivo(pdf.stem), assinatura)
-        if pontos >= LIMIAR_NOME and pontos > melhor_pontos:
-            melhor, melhor_pontos = pdf, pontos
-    return melhor
+    if not pasta or not pasta.is_dir():
+        return []
+    assinaturas = [a for chave, a in assinaturas_questionario() if chave == tabela]
+    if not assinaturas:
+        return []
+    pdfs = sorted(pasta.rglob("*.pdf"))
+    limiar = limiar_nome()
+    achados: list[Path] = []
+    for assinatura in assinaturas:
+        melhor, melhor_pontos = None, 0.0
+        for pdf in pdfs:
+            pontos = pontuar_assinatura(tokens_arquivo(pdf.stem), assinatura)
+            if pontos >= limiar and pontos > melhor_pontos:
+                melhor, melhor_pontos = pdf, pontos
+        if melhor is not None and melhor not in achados:
+            achados.append(melhor)
+    return achados
+
+
+def localizar_questionario(pasta: Path | None, tabela: str) -> Path | None:
+    """O primeiro questionário da tabela (o único, na configuração padrão)."""
+    achados = localizar_questionarios(pasta, tabela)
+    return achados[0] if achados else None
 
 
 # ---------------------------------------------------------------------------

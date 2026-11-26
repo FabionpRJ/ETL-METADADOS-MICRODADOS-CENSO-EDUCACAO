@@ -1,3 +1,4 @@
+from censo_etl.dominio.modelos import Variavel
 from censo_etl.enriquecimento.casamento import (
     mapear_conceitos_por_variavel,
     mapear_secoes_por_variavel,
@@ -5,7 +6,6 @@ from censo_etl.enriquecimento.casamento import (
     pontuar_conceito,
     rotulo_conceito,
 )
-from censo_etl.leitores.dicionario import Variavel
 
 
 def v(nome, descricao):
@@ -35,8 +35,13 @@ def test_mapas():
     variaveis = {"escola": [v("TP_DEPENDENCIA", "Dependência administrativa")],
                  "matricula": [v("QT_MAT", "Dependência administrativa")]}
     assert mapear_secoes_por_variavel(secoes, variaveis) == {"escola": {"TP_DEPENDENCIA": {
-        "var_txt": "Definição", "var_destaque": "Importante! x", "var_qstn_ivuinstr": "Orientação"}}}
+        "var_txt": "Definição", "var_destaque": "Importante! x", "var_qstn_ivuinstr": "Orientação",
+        # bastidor da revisão: título que venceu e pontuação (não vão para o JSON)
+        "_titulo_definicao": "DEPENDÊNCIA ADMINISTRATIVA", "_pontos_definicao": 1.0,
+        "_titulo_orientacao": "DEPENDÊNCIA ADMINISTRATIVA", "_pontos_orientacao": 1.0}}}
     conceito = {"conceito": "DEPENDÊNCIA ADMINISTRATIVA"}
-    assert mapear_conceitos_por_variavel([conceito], variaveis) == {
+    pontos = {}
+    assert mapear_conceitos_por_variavel([conceito], variaveis, pontos) == {
         "escola": {"TP_DEPENDENCIA": conceito}, "matricula": {"QT_MAT": conceito}}
+    assert pontos == {"escola": {"TP_DEPENDENCIA": 1.0}, "matricula": {"QT_MAT": 1.0}}
     assert mapear_conceitos_por_variavel([], variaveis) == {}

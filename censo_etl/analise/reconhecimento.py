@@ -17,11 +17,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from censo_etl.dominio.edicao import detectar_ano_em_cascata
-from censo_etl.dominio.tabelas import POR_CHAVE
+from censo_etl.dominio.tabelas import por_chave
 from censo_etl.insumos.leitura_csv import cabecalho_de_bytes, identificar_tabela_por_cabecalho
 from censo_etl.insumos.nomes import (
-    ASSINATURA_QUESTIONARIO,
+    assinaturas_questionario,
     identificar_tabela,
+    limiar_caderno,
+    limiar_nome,
     melhor_assinatura,
     nome_nao_e_caderno,
     pontuar_caderno,
@@ -52,6 +54,15 @@ class Item:
     usado: bool
     motivo: str
     pontos: float | None = None
+    limiar: float | None = None   # o mínimo que `pontos` precisava atingir
+    camada: str = "nome"          # o que decidiu: "nome", "conteudo" ou "unico"
+
+    @property
+    def folga(self) -> float | None:
+        """Distância ao limiar: perto de 0 é uma decisão "por pouco"."""
+        if self.pontos is None or self.limiar is None:
+            return None
+        return round(self.pontos - self.limiar, 3)
 
 
 @dataclass
@@ -159,7 +170,8 @@ def _planilhas(r: Reconhecimento, legivel: dict[str, str], dicionario: str | Non
             pontos = pontuar_dicionario(interno)
             motivo = ('nome contém "dicionário"' if pontos else
                       "única planilha do pacote (nenhuma se diz dicionário)")
-            r.itens.append(Item(DICIONARIO, nome, "dicionário de variáveis", True, motivo, pontos or None))
+            r.itens.append(Item(DICIONARIO, nome, "dicionário de variáveis", True, motivo, pontos or None,
+                                camada="nome" if pontos else "unico"))
             if interno.lower().endswith(".xls"):
                 r.alertas.append(f'O dicionário "{Path(nome).name}" está no formato .xls, que não é '
                                  "lido: abra no Excel e salve como .xlsx.")
@@ -191,7 +203,8 @@ def _abas(r: Reconhecimento, dicionario: str | None, ler, abas) -> list[AbaDesco
         motivo = f"{d.motivo}; {d.n_variaveis} variável(is)"
         if not d.conhecida:
             motivo += ("; tabela nova, sem questionário nem seções do Caderno associados "
-                       "(acrescente um apelido em censo_etl/tabelas.py se ela equivaler a uma conhecida)")
+                       "(acrescente um apelido em config/tabelas.toml, ou use o Assistente de "
+                       "nova edição, se ela equivaler a uma conhecida)")
         r.itens.append(Item(ABA, d.aba.strip(), f"{d.rotulo} ({d.fid})", True, motivo))
     if not any(d.chave for d in abas):
         r.alertas.append("Nenhuma aba do dicionário tem o layout de dicionário de variáveis "
@@ -209,7 +222,8 @@ def _caderno(r: Reconhecimento, legivel: dict[str, str], achados) -> None:
         r.itens.append(Item(OUTRO, legivel[n], "—", False, motivo))
     if achados.caderno:
         r.itens.append(Item(CADERNO, legivel[achados.caderno], "Caderno de Conceitos", True,
-                            "nome indica o Caderno de Conceitos", pontuar_caderno(achados.caderno)))
+                            "nome indica o Caderno de Conceitos", pontuar_caderno(achados.caderno),
+                            limiar_caderno()))
         return
     candidatos = [n for n in outros if not nome_nao_e_caderno(n)]
     if candidatos:
@@ -225,31 +239,36 @@ def _questionarios(r: Reconhecimento, legivel: dict[str, str], pdfs: list[str], 
     """O PDF de maior pontuação de cada tabela é o usado (como em localizar_questionario).
 
     `tabelas`: chave → nome da tabela no dicionário desta edição."""
-    melhor: dict[str, tuple[str, float]] = {}
-    pontos_de: dict[str, tuple[str, float]] = {}
+    pares = assinaturas_questionario()
+    limiar = limiar_nome()
+    conhecidas = por_chave()
+    # Por (tabela, assinatura): o PDF de maior pontuação. Uma tabela pode ter
+    # mais de uma assinatura (vários questionários) em config/tabelas.toml.
+    melhor: dict[tuple[str, frozenset[str]], tuple[str, float]] = {}
+    pontos_de: dict[str, tuple[str | None, float]] = {}
     for pdf in pdfs:
-        for chave, assinatura in ASSINATURA_QUESTIONARIO.items():
+        for chave, assinatura in pares:
             _, p = melhor_assinatura(Path(pdf).name, {chave: assinatura})
-            if p and p > melhor.get(chave, ("", 0.0))[1]:
-                melhor[chave] = (pdf, p)
-        pontos_de[pdf] = melhor_assinatura(Path(pdf).name, ASSINATURA_QUESTIONARIO)
+            if p and p > melhor.get((chave, assinatura), ("", 0.0))[1]:
+                melhor[(chave, assinatura)] = (pdf, p)
+        pontos_de[pdf] = melhor_assinatura(Path(pdf).name, pares)
     for pdf in pdfs:
-        servidas = [c for c, (p, _) in melhor.items() if p == pdf]
+        servidas = list(dict.fromkeys(c for (c, _), (p, _) in melhor.items() if p == pdf))
         com_tabela = [c for c in servidas if c in tabelas]
         chave, pontos = pontos_de[pdf]
         if com_tabela:
             r.itens.append(Item(QUESTIONARIO, legivel[pdf], ", ".join(tabelas[c] for c in com_tabela),
-                                True, "nome casa com o questionário da tabela", pontos))
+                                True, "nome casa com o questionário da tabela", pontos, limiar))
         elif servidas:
-            rotulos = ", ".join(POR_CHAVE[c].rotulo for c in servidas)
+            rotulos = ", ".join(conhecidas[c].rotulo for c in servidas)
             r.itens.append(Item(QUESTIONARIO, legivel[pdf], "—", False,
                                 f"questionário de {rotulos}, mas o dicionário desta edição não tem essa tabela",
-                                pontos))
+                                pontos, limiar))
         else:
-            vencedor, p_vencedor = melhor[chave]
+            vencedor, p_vencedor = max((v for (c, _), v in melhor.items() if c == chave), key=lambda v: v[1])
             r.itens.append(Item(QUESTIONARIO, legivel[pdf], "—", False,
-                                f'o questionário de {POR_CHAVE[chave].rotulo} é "{Path(legivel[vencedor]).name}" '
-                                f"({p_vencedor:.2f} contra {pontos:.2f})", pontos))
+                                f'o questionário de {conhecidas[chave].rotulo} é "{Path(legivel[vencedor]).name}" '
+                                f"({p_vencedor:.2f} contra {pontos:.2f})", pontos, limiar))
 
 
 def _conferir_csvs(r: Reconhecimento, legivel: dict[str, str], csvs: list[str],
@@ -299,7 +318,8 @@ def _conferir_csvs(r: Reconhecimento, legivel: dict[str, str], csvs: list[str],
         if sobram:
             partes.append(f"{len(sobram)} coluna(s) fora do dicionário")
         r.itens.append(Item(CSV, nome, d.rotulo, False, "; ".join(partes),
-                            round(pontos, 2) if por_conteudo else None))
+                            round(pontos, 2) if por_conteudo else None,
+                            camada="conteudo" if por_conteudo else "nome"))
         if coletadas:
             r.alertas.append(f"{d.rotulo}: {len(coletadas)} variável(is) que o dicionário dá como "
                              f'coletada(s) em {d.ano_matriz} não está(ão) no CSV "{arquivo}": '

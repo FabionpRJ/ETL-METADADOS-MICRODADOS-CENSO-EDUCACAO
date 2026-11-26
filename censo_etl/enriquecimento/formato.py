@@ -1,27 +1,27 @@
 """Formato numérico declarado — fonte única para o JSON e para o `.sav`.
 
 Se os dois calculassem por conta própria voltariam a divergir (o JSON emitia
-`F{n}.0` e o `.sav` saía com o padrão `F8.2` do pyreadstat).
+`F{n}.0` e o `.sav` saía com o padrão `F8.2` do pyreadstat). Largura padrão e
+casas decimais por variável: config/formato.toml.
 """
 from __future__ import annotations
 
-# Numéricas decimais; o resto do Censo é contagem ou código inteiro.
-DECIMAIS_POR_VARIAVEL: dict[str, int] = {"LATITUDE": 6, "LONGITUDE": 6}
-LARGURA_NUMERICA_PADRAO = 8
+from censo_etl.configuracao import ativa
 
 
 def decimais(tipo: str, nome: str) -> int:
     if tipo != "Num":
         return 0
-    return DECIMAIS_POR_VARIAVEL.get(str(nome).upper(), 0)
+    return ativa().formato.decimais.get(str(nome).upper(), 0)
 
 
 def largura(tamanho) -> int:
     """A do dicionário quando houver, senão o padrão; no mínimo 1."""
+    padrao = ativa().formato.largura_numerica_padrao
     try:
-        valor = int(tamanho) if tamanho else LARGURA_NUMERICA_PADRAO
+        valor = int(tamanho) if tamanho else padrao
     except (TypeError, ValueError):
-        valor = LARGURA_NUMERICA_PADRAO
+        valor = padrao
     return max(valor, 1)
 
 

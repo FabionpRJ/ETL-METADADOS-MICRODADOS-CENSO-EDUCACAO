@@ -6,7 +6,7 @@ import pandas as pd
 import pyreadstat
 import pytest
 
-from censo_etl.leitores.dicionario import Variavel
+from censo_etl.dominio.modelos import Variavel
 from censo_etl.sav.criar_vazio import executar as criar_vazios
 from censo_etl.sav.gravacao import (
     LIMITE_ROTULO_VALOR,

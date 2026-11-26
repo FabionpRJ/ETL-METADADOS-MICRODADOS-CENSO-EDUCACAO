@@ -11,49 +11,40 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from censo_etl.dominio.tabelas import TABELAS
+from censo_etl.configuracao import ativa
 from censo_etl.texto import sem_acento
 
-# Palavras que aparecem nos nomes mas não dizem QUAL tabela é.
-TOKENS_RUIDO: frozenset[str] = frozenset({
-    # embalagem / coleção
-    "tabela", "microdado", "dado", "base", "arquivo", "anexo", "planilha",
-    "censo", "escolar", "educacao", "basica", "ceb", "ces", "inep",
-    "csv", "xlsx", "pdf",
-    # prefixo de questionário
-    "quest", "questionario", "formulario",
-    # artefatos que este pipeline gera (para serem reidentificáveis)
-    "import", "metadata", "editor", "metadado", "sav", "json",
-    # conectivos
-    "de", "do", "da", "e", "em", "no", "na", "a", "o", "por", "para", "com",
-    # marcadores de versão/republicação
-    "v", "ver", "versao", "rev", "revisao", "final",
-    "retificado", "retificada", "corrigido", "corrigida",
-    "atualizado", "atualizada", "consolidado", "consolidada",
-})
+# Palavras de ruído, assinaturas e limiares vêm de config/identificacao.toml e
+# config/tabelas.toml (configuração ativa); ver docs/configuracao.md.
 
-ASSINATURA_TABELA: dict[str, frozenset[str]] = {t.chave: t.assinatura for t in TABELAS}
-# Assinatura principal e apelidos de outras publicações, para abas e CSVs.
-_ASSINATURAS_COM_APELIDOS: list[tuple[str, frozenset[str]]] = [
-    (t.chave, a) for t in TABELAS for a in (t.assinatura, *t.apelidos)]
-ASSINATURA_QUESTIONARIO: dict[str, frozenset[str]] = {
-    t.chave: t.assinatura_questionario for t in TABELAS
-}
 
-# Separa "Escola" (1.00) de "Cadastro Escola Nova" (0.33), outro formulário.
-LIMIAR_NOME = 0.50
+def tokens_ruido() -> frozenset[str]:
+    """Palavras que aparecem nos nomes mas não dizem QUAL tabela é."""
+    return ativa().identificacao.tokens_ruido
 
-# Caderno de Conceitos: "conceito" carrega o peso porque a publicação de 2025
-# saiu como "cadastro_de_conceitos" (erro de digitação da fonte).
-TOKENS_CADERNO: dict[str, float] = {
-    "conceito": 0.6, "orientacao": 0.2, "caderno": 0.15, "cadastro": 0.05,
-}
-LIMIAR_CADERNO = 0.55
-# Outros PDFs do pacote que também citam "conceito"/"orientação".
-TOKENS_NAO_CADERNO: frozenset[str] = frozenset({
-    "nota", "tecnica", "parecer", "juridico", "termo", "execucao",
-    "descentralizada", "relatorio", "impacto", "protecao", "leia", "leiame",
-})
+
+def limiar_nome() -> float:
+    """Separa "Escola" (1.00) de "Cadastro Escola Nova" (0.33), outro formulário."""
+    return ativa().identificacao.limiar_nome
+
+
+def limiar_caderno() -> float:
+    return ativa().identificacao.caderno_limiar
+
+
+def assinaturas_tabela() -> dict[str, frozenset[str]]:
+    return ativa().assinaturas_tabela
+
+
+def assinaturas_com_apelidos() -> tuple[tuple[str, frozenset[str]], ...]:
+    """Assinatura principal e apelidos de outras publicações, para abas e CSVs."""
+    return ativa().assinaturas_com_apelidos
+
+
+def assinaturas_questionario() -> tuple[tuple[str, frozenset[str]], ...]:
+    """Pares (tabela, assinatura de PDF); uma tabela pode ter mais de um questionário."""
+    return ativa().assinaturas_questionario
+
 
 _ANO_TOKEN_RE = re.compile(r"^(?:19|20)\d{2}$")
 _SO_DIGITOS_RE = re.compile(r"^\d+$")
@@ -76,12 +67,13 @@ def _singular(token: str) -> str:
 def tokens_arquivo(texto: str) -> set[str]:
     """Conjunto de tokens significativos de um nome de arquivo ou aba."""
     bruto = _FRONTEIRA_ALFANUM_RE.sub(" ", sem_acento(texto).lower())
+    ruido = tokens_ruido()
     tokens = set()
     for palavra in re.split(r"[^a-z0-9]+", bruto):
         if not palavra or _ANO_TOKEN_RE.match(palavra) or _SO_DIGITOS_RE.match(palavra):
             continue
         palavra = _singular(palavra)
-        if palavra in TOKENS_RUIDO or len(palavra) < 2:
+        if palavra in ruido or len(palavra) < 2:
             continue
         tokens.add(palavra)
     return tokens
@@ -102,7 +94,7 @@ def melhor_assinatura(
     nome: str, assinaturas
 ) -> tuple[str | None, float]:
     """Melhor chave para `nome` e sua pontuação; empate vai para a assinatura
-    mais específica. Abaixo de `LIMIAR_NOME` devolve `(None, pontos)`.
+    mais específica. Abaixo do limiar de nome devolve `(None, pontos)`.
 
     `assinaturas`: `{chave: assinatura}` ou pares `(chave, assinatura)`, que
     permitem mais de uma assinatura por chave."""
@@ -115,25 +107,26 @@ def melhor_assinatura(
         p = pontuar_assinatura(tokens, assinatura)
         if p > pontos or (p == pontos and p > 0 and len(assinatura) > especificidade):
             melhor, pontos, especificidade = chave, p, len(assinatura)
-    if pontos < LIMIAR_NOME:
+    if pontos < limiar_nome():
         return None, pontos
     return melhor, pontos
 
 
 def identificar_tabela(nome: str) -> str | None:
     """Tabela conhecida a que um CSV, uma aba do dicionário ou um artefato gerado se refere."""
-    return melhor_assinatura(nome, _ASSINATURAS_COM_APELIDOS)[0]
+    return melhor_assinatura(nome, assinaturas_com_apelidos())[0]
 
 
 def palavras_uteis(nome: str) -> list[str]:
     """Palavras do nome sem o ruído e sem números, na ordem e grafia originais
     ("Tabela_de_Avaliação_2026" → ["Avaliação"])."""
     palavras = re.split(r"[\W_]+", re.sub(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])", " ", str(nome)))
+    ruido = tokens_ruido()
     uteis = []
     for p in palavras:
         base = sem_acento(p).lower()
-        if base and not _SO_DIGITOS_RE.match(base) and base not in TOKENS_RUIDO \
-                and _singular(base) not in TOKENS_RUIDO:
+        if base and not _SO_DIGITOS_RE.match(base) and base not in ruido \
+                and _singular(base) not in ruido:
             uteis.append(p)
     return uteis
 
@@ -146,22 +139,26 @@ def chave_de_nome(nome: str) -> str:
 
 def identificar_questionario(nome: str) -> str | None:
     """Tabela a que um questionário PDF se refere."""
-    return melhor_assinatura(nome, ASSINATURA_QUESTIONARIO)[0]
+    return melhor_assinatura(nome, assinaturas_questionario())[0]
 
 
 def nome_nao_e_caderno(nome: str) -> bool:
     """O nome diz que o PDF é outro documento do pacote (leia-me, nota técnica…)."""
-    return bool(tokens_arquivo(Path(nome).stem) & TOKENS_NAO_CADERNO)
+    return bool(tokens_arquivo(Path(nome).stem) & ativa().identificacao.tokens_nao_caderno)
 
 
 def pontuar_caderno(nome: str) -> float:
     """O quanto um nome de PDF parece ser o Caderno de Conceitos."""
+    ident = ativa().identificacao
     tokens = tokens_arquivo(Path(nome).stem)
-    if tokens & TOKENS_NAO_CADERNO:
+    if tokens & ident.tokens_nao_caderno:
         return 0.0
-    return sum(peso for token, peso in TOKENS_CADERNO.items() if token in tokens)
+    return sum(peso for token, peso in ident.caderno_pesos.items() if token in tokens)
 
 
 def pontuar_dicionario(nome: str) -> float:
+    """O quanto um nome de planilha parece ser o Dicionário de Variáveis."""
+    ident = ativa().identificacao
     tokens = tokens_arquivo(Path(nome).stem)
-    return (1.0 if "dicionario" in tokens else 0.0) + (0.2 if "variavel" in tokens else 0.0)
+    return ((ident.dicionario_peso if ident.dicionario_token in tokens else 0.0)
+            + sum(bonus for token, bonus in ident.dicionario_bonus.items() if token in tokens))

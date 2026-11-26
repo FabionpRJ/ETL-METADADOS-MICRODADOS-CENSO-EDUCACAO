@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from censo_etl.dominio.modelos import Variavel
 from censo_etl.insumos.leitura_csv import detectar_delimitador, detectar_encoding, resolver_csvs
-from censo_etl.leitores.dicionario import Variavel
 from censo_etl.sav.gravacao import gravar_sav
 from censo_etl.sav.metadados_json import (
     atualizar_case_count,

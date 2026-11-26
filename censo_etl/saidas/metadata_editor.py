@@ -2,7 +2,11 @@
 
 Um arquivo por tabela: `{"datafile": {...}, "variables": [...]}`, com os 35
 campos por variável na ordem abaixo. A procedência de cada campo está em
-docs/especificacao.md.
+docs/especificacao.md; textos fixos em config/textos.toml e convenções de
+estatística em config/formato.toml.
+
+`montar_payload` / `serializar_json` não tocam em disco: a interface regera o
+JSON em memória depois de uma revisão de casamentos (`analise.revisao`).
 """
 from __future__ import annotations
 
@@ -11,21 +15,15 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from censo_etl.configuracao import ativa
 from censo_etl.dominio.edicao import nome_saida_json, nome_saida_sav
-from censo_etl.dominio.tabelas import POR_CHAVE
+from censo_etl.dominio.modelos import TabelaDicionario, Variavel
+from censo_etl.dominio.tabelas import por_chave
 from censo_etl.enriquecimento import formato
 from censo_etl.enriquecimento.casamento import rotulo_conceito
 from censo_etl.enriquecimento.valores_especiais import descrever_imputacao, separar_codigos_especiais
-from censo_etl.leitores.dicionario import TabelaDicionario, Variavel
 
-UNIVERSO_SEM_ANO = "Escola de Educação Básica declarada no Censo Escolar"
-
-# Estatísticas-resumo por convenção de nome do INEP.
 _PREFIXO_RE = re.compile(r"^([A-Z]+)_")
-PREFIXOS_CONTINUOS = {"QT"}                # contagens
-NOMES_CONTINUOS = {"LATITUDE", "LONGITUDE"}
-PREFIXOS_IDENTIFICADOR = {"CO", "NU", "ID"}  # códigos administrativos
-NOMES_IDENTIFICADOR = {"NO_ENTIDADE"}      # "Código da Escola", apesar do prefixo NO_
 
 
 @dataclass
@@ -38,7 +36,8 @@ class EnriquecimentoVariavel:
 
 def universo_publicacao(ano: str | int | None) -> str:
     """`var_universe`: a população, igual nas seis tabelas (dados agregados por escola)."""
-    return f"Escola de Educação Básica declarada em {ano}" if ano else UNIVERSO_SEM_ANO
+    textos = ativa().textos
+    return textos.universo.format(ano=ano) if ano else textos.universo_sem_ano
 
 
 def anos_coletados(var: Variavel) -> str:
@@ -46,29 +45,31 @@ def anos_coletados(var: Variavel) -> str:
     anos = sorted(ano for ano, valor in var.anos_coleta.items() if valor == "s")
     if not anos:
         return ""
+    textos = ativa().textos
     if len(anos) == 1:
-        return f"Coletado em {anos[0]}"
-    return f"Coletado em: {anos[0]}–{anos[-1]}"
+        return textos.coletado_um_ano.format(ano=anos[0])
+    return textos.coletado_intervalo.format(inicio=anos[0], fim=anos[-1])
 
 
 def nota_descontinuada(var: Variavel, ano_dicionario: str | None) -> str:
     """"n" na coluna do ano do dicionário = descontinuada naquele ano.
 
-    Critério literal, decidido em reunião (docs/decisoes.md): vale também para
-    variáveis com "n" em todos os anos.
+    Critério literal, decidido em reunião (docs/decisoes.md D4): vale também
+    para variáveis com "n" em todos os anos.
     """
     if ano_dicionario and var.anos_coleta.get(ano_dicionario) == "n":
-        return f"Variável descontinuada no ano de {ano_dicionario}."
+        return ativa().textos.descontinuada.format(ano=ano_dicionario)
     return ""
 
 
 def opcoes_estatisticas(var: Variavel) -> dict:
-    """`sum_stats_options`. Sem pesos: o Censo é enumeração completa.
+    """`sum_stats_options`. Sem pesos: o Censo é enumeração completa (D10).
 
     Só categorias REAIS tornam a variável categórica — códigos especiais não
     contam (senão os CNPJ, cuja única "categoria" é "Sem declaração", pediriam
     frequência de 200 mil valores).
     """
+    cfg = ativa().formato
     opcoes = {
         "wgt": False, "freq": False, "missing": True, "vald": True,
         "min": False, "max": False, "mean": False, "mean_wgt": False,
@@ -81,13 +82,13 @@ def opcoes_estatisticas(var: Variavel) -> dict:
 
     if var.tipo == "Data":
         opcoes.update(min=True, max=True)
-    elif var.nome in NOMES_IDENTIFICADOR:
+    elif var.nome in cfg.nomes_identificador:
         pass
-    elif var.nome in NOMES_CONTINUOS or prefixo in PREFIXOS_CONTINUOS:
+    elif var.nome in cfg.nomes_continuos or prefixo in cfg.prefixos_continuos:
         opcoes.update(continua)
     elif categorias_reais:
         opcoes["freq"] = True
-    elif var.tipo == "Num" and prefixo not in PREFIXOS_IDENTIFICADOR:
+    elif var.tipo == "Num" and prefixo not in cfg.prefixos_identificador:
         opcoes.update(continua)
     return opcoes
 
@@ -154,7 +155,7 @@ def montar_variavel(
         "var_universe":         universo,
         "var_txt":              caderno.get("var_txt") or var.descricao,
         "var_security":         "",
-        # Para quem ANALISA: notas do dicionário, anos de coleta, descontinuidade.
+        # Para quem ANALISA: notas do dicionário, anos de coleta, descontinuidade (D3).
         "var_notes":            _juntar(var.notas or "", anos_coletados(var),
                                         nota_descontinuada(var, ano_dicionario)),
         "var_respunit":         "",
@@ -163,7 +164,7 @@ def montar_variavel(
         "var_qstn_postqtxt":    "",
         "var_forward":          "",
         "var_backward":         "",
-        # Para quem PREENCHE: orientação e destaques do Caderno.
+        # Para quem PREENCHE: orientação e destaques do Caderno (D3).
         "var_qstn_ivuinstr":    _juntar(caderno.get("var_qstn_ivuinstr") or "",
                                         caderno.get("var_destaque") or ""),
         "var_codinstr":         "",
@@ -174,13 +175,13 @@ def montar_variavel(
 
 def fid_da_tabela(tabela: TabelaDicionario) -> str:
     """O que `ler_dicionario` atribuiu; numa tabela montada à mão, o do registro."""
-    return tabela.fid or POR_CHAVE[tabela.chave].fid
+    return tabela.fid or por_chave()[tabela.chave].fid
 
 
 def montar_datafile(tabela: TabelaDicionario, ano: str | None) -> dict:
     """Cabeçalho do JSON. `file_name` declara o `.sav` a que o metadado se refere
     (é por ele que o Metadata Editor os amarra); `case_count` sai 0 porque os
-    microdados não são lidos."""
+    microdados não são lidos (D8)."""
     fid = fid_da_tabela(tabela)
     return {
         "file_id":    fid,
@@ -192,24 +193,39 @@ def montar_datafile(tabela: TabelaDicionario, ano: str | None) -> dict:
     }
 
 
-def gravar_json(
+def montar_payload(
     tabela: TabelaDicionario,
-    pasta_saida: Path,
     ano: str | None,
     enriquecimento: dict[str, EnriquecimentoVariavel],
-) -> Path:
+) -> dict:
     fid = fid_da_tabela(tabela)
-    # O universo segue o ano do DICIONÁRIO, não o ano que nomeia a saída.
+    # O universo segue o ano do DICIONÁRIO, não o ano que nomeia a saída (D5).
     universo = universo_publicacao(tabela.ano_dicionario or ano)
-    payload = {
+    return {
         "datafile": montar_datafile(tabela, ano),
         "variables": [
             montar_variavel(v, i, fid, universo, tabela.ano_dicionario, enriquecimento.get(v.nome))
             for i, v in enumerate(tabela.variaveis, start=1)
         ],
     }
+
+
+def serializar_json(payload: dict) -> bytes:
+    """Os bytes exatos do arquivo: UTF-8, `ensure_ascii=False`, `indent=2`, sem quebra final."""
+    return json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+
+
+def nome_json(tabela: TabelaDicionario, ano: str | None) -> str:
+    return nome_saida_json(tabela.chave, ano, tabela.base_saida)
+
+
+def gravar_json(
+    tabela: TabelaDicionario,
+    pasta_saida: Path,
+    ano: str | None,
+    enriquecimento: dict[str, EnriquecimentoVariavel],
+) -> Path:
     pasta_saida.mkdir(parents=True, exist_ok=True)
-    caminho = pasta_saida / nome_saida_json(tabela.chave, ano, tabela.base_saida)
-    with open(caminho, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, indent=2)
+    caminho = pasta_saida / nome_json(tabela, ano)
+    caminho.write_bytes(serializar_json(montar_payload(tabela, ano, enriquecimento)))
     return caminho

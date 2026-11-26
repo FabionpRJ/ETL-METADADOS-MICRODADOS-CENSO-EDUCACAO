@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from censo_etl.leitores.dicionario import Variavel
+from censo_etl.dominio.modelos import Variavel
 from censo_etl.sav.gravacao import gravar_sav
 from censo_etl.sav.metadados_json import carregar_variaveis, encontrar_json, nome_sav_do_json
 

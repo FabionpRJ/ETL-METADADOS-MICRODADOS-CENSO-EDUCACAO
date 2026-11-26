@@ -1,6 +1,6 @@
-from censo_etl.leitores.dicionario import TabelaDicionario, Variavel
+from censo_etl.configuracao import padrao
+from censo_etl.dominio.modelos import TabelaDicionario, Variavel
 from censo_etl.saidas.metadata_editor import (
-    UNIVERSO_SEM_ANO,
     EnriquecimentoVariavel,
     anos_coletados,
     montar_datafile,
@@ -106,7 +106,8 @@ def test_enriquecimento_do_caderno_e_questionario():
 
 def test_universo_e_datafile():
     assert universo_publicacao("2025") == "Escola de Educação Básica declarada em 2025"
-    assert universo_publicacao(None) == UNIVERSO_SEM_ANO
+    assert universo_publicacao(None) == padrao().textos.universo_sem_ano == (
+        "Escola de Educação Básica declarada no Censo Escolar")
     tabela = TabelaDicionario("gestor", "Dicionário - Gestor", [var("A"), var("B")], "2025")
     assert montar_datafile(tabela, "2025") == {
         "file_id": "F5", "fid": "F5", "file_name": "ceb2025_microdados_tabela_gestor_escolar.sav",

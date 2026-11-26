@@ -1,0 +1,50 @@
+"""O que se lê do Dicionário de Variáveis: variáveis e tabelas.
+
+Ficam aqui, e não no leitor do `.xlsx`, porque o casamento, o JSON, o
+censo.html e as ferramentas de `.sav` trabalham sobre eles sem precisar saber
+de onde vieram.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Variavel:
+    ordem: int
+    nome: str
+    descricao: str
+    tipo: str                               # "Num", "Char" ou "Data"
+    tamanho: int | float | None             # como veio da planilha
+    rotulos_valor: dict = field(default_factory=dict)   # código → rótulo
+    notas_aplicabilidade: list[str] = field(default_factory=list)
+    anos_coleta: dict[str, str | None] = field(default_factory=dict)  # "2025" → "s"/"n"
+    notas: str | None = None
+
+
+@dataclass
+class DiagnosticoAba:
+    """O que a leitura de uma aba estranhou, em forma estruturada (os mesmos
+    fatos de `TabelaDicionario.alertas`, para o assistente de nova edição)."""
+    # coluna → texto que estava no cabeçalho na posição usada como plano B
+    colunas_por_posicao: dict[str, str] = field(default_factory=dict)
+    tipos_desconhecidos: list[str] = field(default_factory=list)
+    # (variável, linha da célula de categoria que parece código em outra notação)
+    categorias_suspeitas: list[tuple[str, str]] = field(default_factory=list)
+    nomes_repetidos: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TabelaDicionario:
+    chave: str
+    titulo: str
+    variaveis: list[Variavel]
+    ano_dicionario: str | None   # última coluna de "Coleta por ano"
+    aba: str = ""                # nome da aba como está na planilha
+    alertas: list[str] = field(default_factory=list)   # verificações de plausibilidade
+    # Postos por `ler_dicionario`; None numa TabelaDicionario montada à mão,
+    # que então usa o registro (config/tabelas.toml).
+    fid: str | None = None
+    rotulo: str | None = None        # nome da tabela: o nome da aba (`nome_de_aba`)
+    base_saida: str | None = None    # o mesmo, para os arquivos (`edicao.base_saida_de_aba`)
+    diagnostico: DiagnosticoAba = field(default_factory=DiagnosticoAba)
