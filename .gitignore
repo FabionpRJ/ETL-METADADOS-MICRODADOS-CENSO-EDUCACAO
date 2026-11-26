@@ -1,0 +1,33 @@
+# Ambiente e caches do Python / ferramentas
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Saídas de referência do ETL_1.0 e medições (geradas por scripts/, centenas de MB)
+.referencia/
+
+# Insumos do INEP: nunca versionar (centenas de MB; ficam em ETL_1.0/exemplo_input
+# ou na pasta apontada por CENSO_ETL_INSUMOS)
+exemplo_input/
+*.zip
+*.csv
+*.xlsx
+*.xls
+*.pdf
+*.sav
+
+# Artefatos gerados pelo pipeline (seguem a convenção ceb<ano>_…)
+*censo.html
+*relatorio_casamento.csv
+*_import_metadata_editor.json
+caderno_conceitos_metadados.json
+censo_html_dados.json
+/saida/
+/sav/
+
+# Configuração local do Streamlit e segredos
+.streamlit/secrets.toml
+.env

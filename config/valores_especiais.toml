@@ -1,0 +1,26 @@
+# Códigos do dicionário que NÃO são categoria (docs/decisoes.md D1 e D2).
+#
+# Quem decide é o RÓTULO, nunca o número. Os marcadores são comparados sem
+# acento, sem caixa e com espaço normalizado, e basta o rótulo CONTER um deles.
+# Seja específico: "nao informad", não "nao" ("Não oferece" é categoria real).
+# Imputação tem precedência sobre não-resposta.
+
+# O produtor substituiu o valor (regra de consistência).
+marcadores_imputacao = [
+    "valor extremo", "valores extremos", "outlier",
+    "imputad", "imputac",
+    "marcacao de valor", "marcado com o codigo",
+    "tratamento de valor", "valor tratado", "valor substituido",
+]
+# O valor nunca foi declarado.
+marcadores_nao_resposta = [
+    "nao informad", "nao declarad", "nao respond", "nao consta",
+    "sem declaracao", "sem informacao", "sem resposta", "sem preenchimento",
+    "nao aplicav", "nao se aplica", "ignorado", "desconhecido",
+]
+
+[frases]
+# Natureza de cada tipo, no texto de var_imputation.
+imputacao = "marca de tratamento de consistência aplicada pelo produtor"
+nao_resposta = "marca de ausência de declaração atribuída pelo produtor"
+outro = "valor atribuído pelo produtor"

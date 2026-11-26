@@ -1,0 +1,16 @@
+# Formato declarado das variáveis e estatísticas-resumo pedidas ao Metadata Editor.
+
+[formato]
+# Largura numérica quando o dicionário não traz tamanho.
+largura_numerica_padrao = 8
+# Casas decimais de variáveis numéricas decimais; o resto do Censo é contagem
+# ou código inteiro.
+decimais = { LATITUDE = 6, LONGITUDE = 6 }
+
+[estatisticas]
+# sum_stats_options pela convenção de nomes do INEP (prefixo antes do "_").
+# Nunca há pesos: o Censo é enumeração completa (docs/decisoes.md D10).
+prefixos_continuos = ["QT"]                 # contagens → min/max/média/desvio
+nomes_continuos = ["LATITUDE", "LONGITUDE"]
+prefixos_identificador = ["CO", "NU", "ID"]  # códigos administrativos → nenhuma
+nomes_identificador = ["NO_ENTIDADE"]       # "Código da Escola", apesar do prefixo NO_

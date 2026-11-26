@@ -1,0 +1,57 @@
+# Identificação dos insumos pelo NOME (docs/identificacao.md, camada 1).
+#
+# O nome de um arquivo ou aba vira um conjunto de palavras ("tokens"): sem
+# acento, sem caixa, sem ano, sem números soltos, plurais reduzidos e sem as
+# palavras de `tokens_ruido`. O que sobra é comparado com as assinaturas de
+# config/tabelas.toml.
+
+# Pontuação mínima para um nome casar com uma assinatura:
+# assinatura / (assinatura + palavras que sobram). Separa "Escola" (1,00) de
+# "Cadastro Escola Nova" (0,33), que é outro formulário.
+limiar_nome = 0.50
+
+# Palavras que aparecem nos nomes mas não dizem QUAL tabela é.
+tokens_ruido = [
+    # embalagem / coleção
+    "tabela", "microdado", "dado", "base", "arquivo", "anexo", "planilha",
+    "censo", "escolar", "educacao", "basica", "ceb", "ces", "inep",
+    "csv", "xlsx", "pdf",
+    # prefixo de questionário
+    "quest", "questionario", "formulario",
+    # artefatos que este pipeline gera (para serem reidentificáveis)
+    "import", "metadata", "editor", "metadado", "sav", "json",
+    # conectivos
+    "de", "do", "da", "e", "em", "no", "na", "a", "o", "por", "para", "com",
+    # marcadores de versão/republicação
+    "v", "ver", "versao", "rev", "revisao", "final",
+    "retificado", "retificada", "corrigido", "corrigida",
+    "atualizado", "atualizada", "consolidado", "consolidada",
+]
+
+[caderno]
+# Soma dos pesos das palavras presentes no nome do PDF. "conceito" carrega o
+# peso porque a publicação de 2025 saiu como "cadastro_de_conceitos" (erro de
+# digitação da fonte); "caderno" não é obrigatório.
+limiar = 0.55
+pesos = { conceito = 0.6, orientacao = 0.2, caderno = 0.15, cadastro = 0.05 }
+# Qualquer uma destas no nome zera a pontuação: outros PDFs do pacote que
+# também citam "conceito"/"orientação".
+tokens_nao_caderno = [
+    "nota", "tecnica", "parecer", "juridico", "termo", "execucao",
+    "descentralizada", "relatorio", "impacto", "protecao", "leia", "leiame",
+]
+
+[dicionario]
+# Planilha cujo nome tem `token` vale `peso`; cada palavra de `bonus` soma.
+# Se nenhuma planilha se disser dicionário, aceita a única do pacote.
+token = "dicionario"
+peso = 1.0
+bonus = { variavel = 0.2 }
+
+[csv]
+# Só as ferramentas de .sav e o relatório de reconhecimento olham os CSVs.
+# Containment mínimo do cabeçalho nas variáveis do dicionário e margem sobre a
+# 2ª colocada (as seis tabelas compartilham o bloco de colunas geográficas).
+limiar_colunas = 0.60
+margem_colunas = 0.15
+delimitadores = [";", ",", "\t", "|"]

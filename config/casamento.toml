@@ -1,0 +1,18 @@
+# Casamento por similaridade entre a descrição das variáveis e os textos dos
+# PDFs (docs/especificacao.md §6.3). Sem casamento acima do limiar, a variável
+# fica sem o campo: não se força casamento duvidoso.
+
+[questao]
+# descrição ↔ questão do questionário (var_qstn_qstnlit): F1 entre palavras.
+limiar = 0.50
+# A questão pode ter no máximo esta razão de palavras sobre a descrição.
+razao_maxima_palavras = 8
+
+[conceito]
+# descrição ↔ bloco ou conceito do Caderno (var_txt, var_qstn_ivuinstr, var_concept).
+# Vale o casamento ESTRITAMENTE acima do limiar.
+limiar = 0.55
+# Descrição e título com o mesmo começo (este nº de caracteres normalizados)
+# valem pelo menos `pontuacao_inicio_igual`.
+caracteres_inicio_igual = 30
+pontuacao_inicio_igual = 0.85

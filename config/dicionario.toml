@@ -1,0 +1,54 @@
+# Leitura do Dicionário de Variáveis (.xlsx). Ver docs/configuracao.md.
+
+titulo_padrao = "Dicionário de Variáveis"
+tipos_conhecidos = ["Num", "Char", "Data"]
+# Tipo de uma variável com a célula "Tipo" vazia.
+tipo_padrao = "Num"
+# Grafias de tipo que valem como um dos tipos conhecidos, ex. { Inteiro = "Num" }.
+sinonimos_tipo = {}
+# Linhas, a partir do topo da aba, onde se procura a linha de cabeçalho.
+linhas_procura_cabecalho = 30
+# Sem estas três colunas a linha não é cabeçalho.
+essenciais = ["ordem", "nome", "descricao"]
+
+# Linhas da célula "Categoria" que são código + rótulo. Expressão regular com
+# dois grupos: o código (inteiro) e o rótulo. A primeira que casar vale.
+padroes_categoria = ['^\s*(-?\d+)\s*-\s*(\S.*)$']   # "1 - Federal"
+
+# Como reconhecer cada coluna pelo TEXTO do cabeçalho, já normalizado (sem
+# acento, minúsculo, pontuação vira espaço): `igual` (texto inteiro) ou
+# `comeca_com`. `posicao` é o plano B (layout 2022-2025, base 0), usado com
+# alerta quando o texto não for reconhecido.
+[colunas.ordem]
+igual = ["n", "nº", "n º", "no", "n o", "numero", "ordem"]
+posicao = 0
+
+[colunas.nome]
+comeca_com = ["nome"]
+posicao = 1
+
+[colunas.descricao]
+comeca_com = ["descricao"]
+posicao = 2
+
+[colunas.tipo]
+igual = ["tipo"]
+comeca_com = ["tipo "]
+posicao = 3
+
+[colunas.tamanho]
+comeca_com = ["tam"]
+posicao = 4
+
+[colunas.categoria]
+comeca_com = ["categoria"]
+posicao = 5
+
+[colunas.anos]
+# Início da matriz "Coleta por ano".
+comeca_com = ["coleta"]
+posicao = 6
+
+[notas]
+# Coluna de notas: opcional; sem ela, é a primeira depois da matriz de anos.
+comeca_com = ["nota"]

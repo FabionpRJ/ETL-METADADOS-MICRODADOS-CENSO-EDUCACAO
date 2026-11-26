@@ -1,0 +1,72 @@
+# Tabelas do Censo Escolar que pedem tratamento próprio.
+#
+# NÃO é a lista do que existe: as tabelas de uma edição são as abas do seu
+# dicionário. Este registro só dá, às tabelas que já conhecemos, o fid, o(s)
+# questionário(s) e as seções do Caderno. Uma aba que não casa com nenhuma
+# vira tabela nova (F7, F8, …), sem eles. Ver docs/configuracao.md.
+#
+# A ORDEM das tabelas neste arquivo é a ordem canônica: ordem das abas lidas,
+# dos JSONs gerados e desempate da identificação por nome.
+#
+# Campos de cada tabela:
+#   fid             file_id no Metadata Editor (F1, F2, …), único
+#   rotulo          nome de exibição quando não há dicionário (com dicionário, vale o nome da aba)
+#   base_saida      ceb<ano>_microdados_<base_saida> quando não há dicionário
+#   assinatura      palavras que identificam a aba / o CSV (todas precisam estar no nome)
+#   questionarios   lista de assinaturas de questionário PDF; um PDF por assinatura.
+#                   Mais de uma = a tabela usa vários questionários (as questões se somam).
+#   secoes_caderno  seções do Caderno de Conceitos: "escola", "turma", "pessoa_fisica"
+#   apelidos        nomes de aba de outras publicações que equivalem a esta tabela
+
+[escola]
+fid = "F1"
+rotulo = "Escola"
+base_saida = "tabela_escola"
+assinatura = ["escola"]
+questionarios = [["escola"]]
+secoes_caderno = ["escola"]
+# Até 2024 o INEP publicava uma tabela larga por escola ("microdados_unidade_coleta",
+# "Cadastro_Escolas") em vez das seis; ela equivale a Escola, que tem a mesma unidade.
+apelidos = [["unidade", "coleta"]]
+
+[matricula]
+fid = "F2"
+rotulo = "Matrícula"
+base_saida = "tabela_matricula"
+assinatura = ["matricula"]
+questionarios = [["aluno"]]
+secoes_caderno = ["pessoa_fisica"]
+
+[docente]
+fid = "F3"
+rotulo = "Docente"
+base_saida = "tabela_docente"
+assinatura = ["docente"]
+questionarios = [["profissional"]]
+secoes_caderno = ["pessoa_fisica"]
+
+[turma]
+fid = "F4"
+rotulo = "Turma"
+base_saida = "tabela_turma"
+assinatura = ["turma"]
+questionarios = [["turma"]]
+secoes_caderno = ["turma"]
+
+[gestor]
+fid = "F5"
+# Grafia do INEP nos arquivos: "gestor_escolar", não "gestor".
+rotulo = "Gestor Escolar"
+base_saida = "tabela_gestor_escolar"
+assinatura = ["gestor"]
+questionarios = [["gestor"]]
+secoes_caderno = ["pessoa_fisica"]
+
+[curso_tecnico]
+fid = "F6"
+rotulo = "Curso Técnico"
+base_saida = "tabela_curso_tecnico"
+# Exige os dois tokens (não casa "Curso Superior") e usa o questionário de Turma.
+assinatura = ["curso", "tecnico"]
+questionarios = [["turma"]]
+secoes_caderno = ["turma"]
