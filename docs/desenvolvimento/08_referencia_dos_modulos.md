@@ -858,6 +858,42 @@ Público:
 - classe `JanelaLog` — Mostra as últimas `LOG_MAX` linhas do log numa caixa de código.
 - `baixar(rotulo: str, dados: bytes, nome: str, *, chave: str | None=None, primario: bool=False, icone: str | None=None) -> None` — Botão de download que não reexecuta o script (`on_click="ignore"`).
 
+### [`interface/documentacao.py`](../../interface/documentacao.py)
+
+Documentação para desenvolvedores dentro do app: leitura, busca e links.
+
+Funções puras (sem Streamlit), testadas em `tests/test_documentacao_app.py`.
+A tela (`interface/telas/ajuda.py`) só desenha o que estas funções devolvem.
+
+O texto é um só: os arquivos de `docs/desenvolvimento/`, os mesmos que o
+GitHub mostra. Duas coisas não funcionam iguais no app e no GitHub, e são
+tratadas aqui:
+
+- **Links entre arquivos `.md`.** No app, um link que recarrega a página abre
+  uma sessão nova e perde o que o usuário enviou. Por isso o link vira texto
+  em destaque dizendo onde está o destino (o guia no seletor, a aba da Ajuda
+  ou o arquivo do repositório); a troca de guia é feita pelo seletor e pelos
+  botões da busca, que só mudam o estado da sessão.
+- **Diagramas Mermaid.** O Streamlit não os renderiza e o app não busca nada
+  na internet. O bloco vira uma parte "mermaid", que a tela mostra como
+  código recolhível com a nota de que o GitHub o renderiza.
+
+Os arquivos são lidos a cada chamada (são pequenos): um guia editado aparece
+sem reiniciar o servidor.
+
+Público:
+
+- classe `Guia` — Um arquivo de docs/desenvolvimento/.
+- classe `Resultado` — Um trecho que a busca encontrou.
+- classe `Parte` — Pedaço de um guia pronto para desenhar: "markdown" ou "mermaid".
+- `guias(pasta: Path=PASTA) -> list[Guia]` — Os guias: o índice primeiro, depois os demais pela ordem do nome (01_, 02_…).
+- `secoes(texto: str) -> list[str]` — Títulos `##` do guia, fora de blocos de código.
+- `sumario(texto: str) -> str` — Lista em Markdown das seções `##` (vazio se houver menos de 3).
+- `buscar(lista: list[Guia], termo: str, limite: int=20) -> list[Resultado]` — Ocorrências de `termo` (sem acento, sem caixa), uma por seção de guia.
+- `transformar_links(texto: str, titulos: dict[str, str], repositorio_url: str='') -> str` — Reescreve os links relativos (fora de blocos de código) para o app.
+- `separar_mermaid(texto: str) -> list[Parte]` — O texto em partes: Markdown e blocos ```mermaid (sem as cercas).
+- `preparar(guia: Guia, lista: list[Guia], repositorio_url: str='') -> list[Parte]` — O guia pronto para desenhar: links reescritos e diagramas separados.
+
 ### [`interface/estado.py`](../../interface/estado.py)
 
 Estado da sessão, tipado. Único módulo que toca `st.session_state`.
@@ -928,6 +964,11 @@ Uma tela por arquivo; cada uma expõe `tela()`, chamada pelo script de `interfac
 ### [`interface/telas/ajuda.py`](../../interface/telas/ajuda.py)
 
 Tela "Ajuda": a mesma documentação de docs/, para não duplicar texto.
+
+Quatro abas para quem usa o app (glossário, perguntas frequentes, roteiro de
+edição nova, decisões) e uma para quem mantém o código, "Documentação para
+desenvolvedores", com os guias de docs/desenvolvimento/ (a lógica de leitura,
+busca e links está em `interface/documentacao.py`).
 
 Público:
 

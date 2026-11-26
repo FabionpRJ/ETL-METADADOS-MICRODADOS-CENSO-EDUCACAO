@@ -93,9 +93,11 @@ def test_referencias_arquivo_nome_existem(documento):
     ruins = []
     for arquivo, nome, membro in _REFERENCIA.findall(texto):
         alvo = f"{nome}.{membro}" if membro else nome
-        candidatos = ([RAIZ / arquivo] if "/" in arquivo
-                      else [p for p in _arquivos_python() if p.name == arquivo])
-        candidatos = [p for p in candidatos if p.is_file()]
+        # "pipeline.py", "insumos/pacote.py" ou "censo_etl/insumos/pacote.py": vale
+        # qualquer arquivo cujo caminho termine no que foi citado.
+        candidatos = [p for p in _arquivos_python()
+                      if p.relative_to(RAIZ).as_posix() == arquivo
+                      or p.relative_to(RAIZ).as_posix().endswith("/" + arquivo)]
         if not any(alvo in _nomes_do_modulo(p) for p in candidatos):
             ruins.append(f"{arquivo}:{alvo}")
     assert ruins == [], f"{documento.name}: referências a nomes que não existem"

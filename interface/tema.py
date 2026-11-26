@@ -27,6 +27,7 @@ class Aparencia:
     subtitulo: str
     logo: str
     rodape: str
+    repositorio_url: str = ""     # com ele, caminhos de código na Ajuda viram links para o GitHub
 
 
 @cache
@@ -39,6 +40,7 @@ def aparencia() -> Aparencia:
         subtitulo=dados.get("subtitulo", ""),
         logo=dados.get("logo", ""),
         rodape=dados.get("rodape", ""),
+        repositorio_url=dados.get("repositorio_url", ""),
     )
 
 

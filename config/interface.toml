@@ -6,3 +6,7 @@ subtitulo = "Dicionário, Caderno de Conceitos e questionários do INEP → Worl
 # do projeto. Use só uma marca que você tenha autorização para usar.
 logo = ""
 rodape = "ETL_2.0 · uso interno · os insumos não saem desta máquina"
+# Endereço do repositório no GitHub (ex. "https://github.com/<organizacao>/<repo>").
+# Preenchido, os caminhos de código citados em Ajuda → Documentação para
+# desenvolvedores viram links para o arquivo no GitHub. Vazio: ficam como texto.
+repositorio_url = ""

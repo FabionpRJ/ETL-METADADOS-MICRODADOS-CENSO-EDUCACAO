@@ -80,6 +80,8 @@ class Sessao:
     rejeicoes_aplicadas: set[Rejeicao] = field(default_factory=set)
     # Muda a chave dos uploaders para esvaziá-los ("Trocar arquivo").
     versao_upload: int = 0
+    # Ajuda → Documentação para desenvolvedores: o guia aberto.
+    guia_dev: str = "README.md"
 
     @property
     def uploads(self) -> list[ArquivoEnviado]:
