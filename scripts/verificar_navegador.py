@@ -40,11 +40,12 @@ def _esperar(condicao, segundos: float, o_que: str):
     raise TimeoutError(f"tempo esgotado esperando {o_que}")
 
 
-def _servidor(porta: int) -> subprocess.Popen:
-    ambiente = dict(os.environ, STREAMLIT_BROWSER_GATHER_USAGE_STATS="false")
+def _servidor(porta: int, raiz: Path = RAIZ) -> subprocess.Popen:
+    # PYTHONDONTWRITEBYTECODE: rodando o ETL_1.0 (--raiz), não cria __pycache__ nele.
+    ambiente = dict(os.environ, STREAMLIT_BROWSER_GATHER_USAGE_STATS="false", PYTHONDONTWRITEBYTECODE="1")
     processo = subprocess.Popen(
         [sys.executable, "-m", "streamlit", "run", "app.py", "--server.headless", "true",
-         "--server.port", str(porta)], cwd=RAIZ, env=ambiente,
+         "--server.port", str(porta), "--server.maxUploadSize", "1024"], cwd=raiz, env=ambiente,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     def no_ar():
@@ -114,16 +115,19 @@ def main() -> int:
     parser.add_argument("pacote", nargs="?", default=str(pasta_insumos() / "ceb2025_CSV.zip"))
     parser.add_argument("--porta", type=int, default=8599)
     parser.add_argument("--referencia", default=str(RAIZ / ".referencia" / "saida"))
+    parser.add_argument("--raiz", default=str(RAIZ),
+                        help="Outra versão do app (ex. ../ETL_1.0, para comparar a memória)")
+    parser.add_argument("--pagina", default="gerar", help='Caminho da página de upload ("" no ETL_1.0)')
     args = parser.parse_args()
     from selenium.webdriver.common.by import By
 
     pacote = Path(args.pacote).resolve()
-    servidor = _servidor(args.porta)
+    servidor = _servidor(args.porta, Path(args.raiz).resolve())
     pasta = Path(tempfile.mkdtemp(prefix="download_"))
     driver = _navegador(pasta)
     inicio = time.monotonic()
     try:
-        driver.get(f"http://localhost:{args.porta}/gerar")
+        driver.get(f"http://localhost:{args.porta}/{args.pagina}")
         campo = _esperar(lambda: driver.find_elements(By.CSS_SELECTOR, "input[type=file]"), 60, "o campo de upload")
         campo[0].send_keys(str(pacote))
         _esperar(lambda: "Reconhecimento do pacote" in driver.page_source, 180, "o reconhecimento do pacote")

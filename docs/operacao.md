@@ -89,9 +89,21 @@ colunas entre si):
 | ETL_2.0 | 57,5 s | 101 MB |
 
 Sem carga, o 1.0 levava ~29 s no mesmo pacote (`.referencia/execucao_1.0.txt`).
-O pico de memória do servidor Streamlit inteiro (upload de 85 MB, processamento
-e download, pela interface do 2.0) é medido por `scripts/verificar_navegador.py`:
-PICO_SERVIDOR. A leitura dos PDFs continua sendo a maior parte do tempo.
+O pico de memória do servidor Streamlit inteiro — upload pelo navegador,
+processamento e download — é medido por `scripts/verificar_navegador.py`
+(`VmHWM` do processo). Mesmo método, mesma máquina, 2026-11-26:
+
+| Pacote | ETL_1.0 | ETL_2.0 |
+|---|---:|---:|
+| `ceb2025_CSV.zip` (85 MB, seis tabelas, com Caderno) | 380 MB | 391 MB |
+| `microdados_censo_escolar_2024.zip` | — | 278 MB |
+| `microdados_censo_escolar_2023.zip` | — | 273 MB |
+| `microdados_censo_escolar_2022.zip` | — | 252 MB |
+
+O 2.0 fica ~3 % acima do 1.0 no caso mais pesado. Nenhuma das duas versões
+fica nos ~290 MB que o README do 1.0 registrava (§8.14, medidos de outra
+forma); dentro do limite de ~1 GB do Community Cloud, mas processamentos
+simultâneos somam. A leitura dos PDFs continua sendo a maior parte do tempo.
 
 ## Bytes vs. caracteres no SPSS (crítico)
 

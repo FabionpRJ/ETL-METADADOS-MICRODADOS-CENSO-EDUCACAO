@@ -97,8 +97,9 @@ Medido no ETL_1.0 com o pacote completo do INEP de 2025 (ZIP de 85 MB, as
 seis tabelas, com Caderno, questionários e `censo.html`), que é o caso mais
 pesado da interface, num Intel Core i5-1135G7. O 2.0 foi medido lado a lado
 com o 1.0 e não ficou mais lento nem mais pesado ([docs/operacao.md](docs/operacao.md),
-"Medições"); a diferença que importa é a **sessão guardar os arquivos
-enviados** (um ZIP de 85 MB ocupa 85 MB por sessão ativa):
+"Medições": servidor com 391 MB de pico no 2.0 contra 380 MB no 1.0, medidos
+do mesmo jeito). A diferença que importa é a **sessão guardar os arquivos
+enviados** (um ZIP de 85 MB ocupa 85 MB por sessão ativa). Tabela do 1.0:
 
 | Medida | Valor |
 |---|---|
