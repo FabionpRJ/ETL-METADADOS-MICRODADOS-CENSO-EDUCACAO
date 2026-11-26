@@ -68,6 +68,12 @@ def tela() -> None:
         st.page_link(PAGINA_GERAR, label="Voltar para Gerar metadados", icon=":material/play_circle:")
         return
 
+    escolhas = _escolher(diag)
+    _perfil_gerado(s, diag, escolhas)
+
+
+def _escolher(diag) -> dict[str, str]:
+    """Uma caixa por pendência, com a sugestão já marcada; devolve as escolhas."""
     st.markdown(f"**{len(diag.pendencias)} pendência(s).** A opção já marcada é a sugestão: conservadora "
                 "quando a escolha é de conteúdo (ligar um questionário a outra tabela, chamar um código de "
                 "imputação), prática quando é só formato.")
@@ -80,7 +86,11 @@ def tela() -> None:
             rotulos = {o.id: o.rotulo for o in p.opcoes}
             escolhas[p.id] = st.radio("Decisão", ids, index=ids.index(p.sugestao), format_func=rotulos.get,
                                       key=f"assist_{p.id}", label_visibility="collapsed")
+    return escolhas
 
+
+def _perfil_gerado(s, diag, escolhas: dict[str, str]) -> None:
+    """O TOML das escolhas, para usar já no processamento ou baixar."""
     try:
         texto = gerar_perfil(diag, escolhas)
     except configuracao.ConfiguracaoInvalida as exc:   # não deveria acontecer: o assistente monta o perfil

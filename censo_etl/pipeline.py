@@ -155,13 +155,7 @@ def _executar(
     if not caminho_dicionario.exists():
         raise EntradaInvalida(f'Arquivo não encontrado: "{caminho_dicionario}"')
     etapas.avancar(0.0, "Lendo o dicionário de variáveis")
-    log.info('Lendo dicionário: "%s"', caminho_dicionario)
-    if ano:
-        log.info("  Edição: %s — saída como %smicrodados_tabela_*", ano, prefixo_edicao(ano))
-    else:
-        log.warning("Ano da edição não determinado; a saída sai sem ano (%smicrodados_tabela_*).",
-                    prefixo_edicao(None))
-
+    _registrar_inicio(caminho_dicionario, ano)
     todas, alvo = _ler_e_recortar(caminho_dicionario, tabelas_alvo)
     pasta_saida.mkdir(parents=True, exist_ok=True)
     resultado = ResultadoExecucao(ano=ano)
@@ -172,32 +166,18 @@ def _executar(
     caderno = _ler_caderno(caminho_caderno, pasta_saida, todas, cfg)
 
     etapas.avancar(_FRACAO_CADERNO, "Lendo os questionários e gerando o censo.html")
-    questionarios_html = _questionarios_html(pdfs_por_tabela, leitor) if incluir_questionarios else []
-    if not incluir_questionarios:
-        log.info("  Questionários (PDF) não serão incluídos no censo.html.")
-    if gerar_html:
-        resultado.censo_html = _gravar_censo_html(pasta_saida / nome_censo_html(ano), caderno,
-                                                  questionarios_html, montar_dicionario(todas))
-    else:
-        log.info("  Geração de censo.html desativada pelo usuário.")
-
-    variaveis_por_tabela = {chave: t.variaveis for chave, t in todas.items()}
-    pontos_conceito: dict[str, dict[str, float]] = {}
-    conceito_por_variavel = mapear_conceitos_por_variavel(caderno.conceitos, variaveis_por_tabela,
-                                                          pontos_conceito)
-    if caderno.conceitos:
-        log.info("  Conceitos casados a %d variável(is) em %d tabela(s) (var_concept).",
-                 sum(len(m) for m in conceito_por_variavel.values()), len(conceito_por_variavel))
+    resultado.censo_html = _censo_html(pasta_saida, ano, todas, caderno, pdfs_por_tabela, leitor,
+                                       gerar_html, incluir_questionarios)
+    conceitos, pontos_conceito = _casar_conceitos(todas, caderno)
 
     linhas_relatorio: list[LinhaRelatorio] = []
     for i, (chave, tabela) in enumerate(alvo.items()):
         etapas.avancar(_FRACAO_HTML + (_FRACAO_TABELAS - _FRACAO_HTML) * i / len(alvo),
                        f"Gerando o JSON de {tabela.rotulo or rotulo(chave)}")
         pdfs = pdfs_por_tabela.get(chave, [])
-        questoes = [p["texto"] for pdf in pdfs for p in leitor.perguntas(pdf)]
         resumo, linhas = _processar_tabela(
-            tabela, pasta_saida, ano, questoes,
-            caderno.secoes_por_variavel.get(chave, {}), conceito_por_variavel.get(chave, {}))
+            tabela, pasta_saida, ano, [p["texto"] for pdf in pdfs for p in leitor.perguntas(pdf)],
+            caderno.secoes_por_variavel.get(chave, {}), conceitos.get(chave, {}))
         resumo.pontos_conceito = pontos_conceito.get(chave, {})
         resumo.questionarios = [pdf.name for pdf in pdfs]
         resultado.tabelas.append(resumo)
@@ -211,6 +191,40 @@ def _executar(
                  resultado.relatorio.name, len(linhas_relatorio))
     log.info('JSONs gravados em: "%s"', pasta_saida.resolve())
     return resultado
+
+
+def _registrar_inicio(caminho_dicionario: Path, ano: str | None) -> None:
+    log.info('Lendo dicionário: "%s"', caminho_dicionario)
+    if ano:
+        log.info("  Edição: %s — saída como %smicrodados_tabela_*", ano, prefixo_edicao(ano))
+    else:
+        log.warning("Ano da edição não determinado; a saída sai sem ano (%smicrodados_tabela_*).",
+                    prefixo_edicao(None))
+
+
+def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: _FontesCaderno,
+                pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios,
+                gerar_html: bool, incluir_questionarios: bool) -> Path | None:
+    """Questionários estruturados (lidos mesmo sem HTML: aquecem o leitor) e o censo.html."""
+    questionarios_html = _questionarios_html(pdfs_por_tabela, leitor) if incluir_questionarios else []
+    if not incluir_questionarios:
+        log.info("  Questionários (PDF) não serão incluídos no censo.html.")
+    if not gerar_html:
+        log.info("  Geração de censo.html desativada pelo usuário.")
+        return None
+    return _gravar_censo_html(pasta_saida / nome_censo_html(ano), caderno, questionarios_html,
+                              montar_dicionario(todas))
+
+
+def _casar_conceitos(todas: dict, caderno: _FontesCaderno) -> tuple[dict, dict[str, dict[str, float]]]:
+    """`var_concept` de todas as tabelas do dicionário, e a pontuação de cada casamento."""
+    pontos: dict[str, dict[str, float]] = {}
+    conceitos = mapear_conceitos_por_variavel(
+        caderno.conceitos, {chave: t.variaveis for chave, t in todas.items()}, pontos)
+    if caderno.conceitos:
+        log.info("  Conceitos casados a %d variável(is) em %d tabela(s) (var_concept).",
+                 sum(len(m) for m in conceitos.values()), len(conceitos))
+    return conceitos, pontos
 
 
 # ---------------------------------------------------------------------------

@@ -322,16 +322,8 @@ def mostrar_resultado(s: Sessao) -> None:
 
 # ---------------------------------------------------------------------------
 
-def tela() -> None:
-    s = sessao()
-    tema.cabecalho("Gerar metadados",
-                   "Gera os JSON de importação do World Bank Metadata Editor, o censo.html navegável e o "
-                   "relatório de casamento. O único insumo obrigatório é o dicionário de variáveis — os "
-                   "microdados não são lidos.")
-    indicador = _Indicador()
-
-    tema.secao(1, "Envie os insumos")
-    _enviar_insumos(s)
+def _entradas_e_configuracao(s: Sessao, indicador: _Indicador) -> tuple[Entradas, object]:
+    """Entradas da sessão e a configuração (padrão + edição + perfil); para a tela se faltar algo."""
     try:
         entradas = preparar(s)
     except EntradaInvalida as exc:
@@ -343,13 +335,15 @@ def tela() -> None:
         indicador.mostrar(0)
         st.stop()
     try:
-        cfg = configuracao_da_sessao(s, ano_previsto(entradas))
+        return entradas, configuracao_da_sessao(s, ano_previsto(entradas))
     except ConfiguracaoInvalida as exc:
         st.error(explicar_erro(exc))
         indicador.mostrar(0, {0})
         st.stop()
 
-    tema.secao(2, "Confira o reconhecimento")
+
+def _conferir(s: Sessao, entradas: Entradas, cfg) -> bool:
+    """Reconhecimento do pacote e pendências do assistente. True se algo pede atenção."""
     rec = reconhecimento(s, entradas, cfg)
     if rec:
         mostrar_reconhecimento(rec)
@@ -359,7 +353,23 @@ def tela() -> None:
                 "estrutura nova (aba sem correspondente, coluna renomeada, notação nova…). Resolva-as no "
                 "Assistente, que gera um perfil para este processamento.")
         st.page_link(PAGINA_ASSISTENTE, label="Abrir o Assistente de nova edição", icon=":material/auto_fix_high:")
-    atencao = {1} if (rec and rec.alertas) or pendencias else set()
+    return bool((rec and rec.alertas) or pendencias)
+
+
+def tela() -> None:
+    s = sessao()
+    tema.cabecalho("Gerar metadados",
+                   "Gera os JSON de importação do World Bank Metadata Editor, o censo.html navegável e o "
+                   "relatório de casamento. O único insumo obrigatório é o dicionário de variáveis — os "
+                   "microdados não são lidos.")
+    indicador = _Indicador()
+
+    tema.secao(1, "Envie os insumos")
+    _enviar_insumos(s)
+    entradas, cfg = _entradas_e_configuracao(s, indicador)
+
+    tema.secao(2, "Confira o reconhecimento")
+    atencao = {1} if _conferir(s, entradas, cfg) else set()
 
     tema.secao(3, "Escolha as tabelas e as opções")
     tabelas = _escolher_tabelas(s, entradas, cfg)
