@@ -36,9 +36,10 @@ def _markdown(nome: str) -> str:
 
 
 def _abrir_guia(arquivo: str) -> None:
-    """Callback da busca: troca o guia sem recarregar a página."""
+    """Callback da busca: troca o guia sem recarregar a página e limpa a busca."""
     sessao().guia_dev = arquivo
     st.session_state["w_guia_dev"] = arquivo
+    st.session_state["busca_dev"] = ""
 
 
 def _busca(lista: list[documentacao.Guia]) -> None:

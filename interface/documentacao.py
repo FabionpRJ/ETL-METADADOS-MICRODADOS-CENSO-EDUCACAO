@@ -88,13 +88,19 @@ def guias(pasta: Path = PASTA) -> list[Guia]:
 
 def _linhas_fora_de_codigo(texto: str):
     """(linha, está fora de bloco de código?) para cada linha."""
-    dentro = False
+    for linha, bloco in _linhas_com_bloco(texto):
+        yield linha, bloco is None
+
+
+def _linhas_com_bloco(texto: str):
+    """(linha, linguagem do bloco de código em que ela está — None fora de bloco)."""
+    bloco: str | None = None
     for linha in texto.splitlines():
         if _CERCA.match(linha.strip()):
-            dentro = not dentro
-            yield linha, False
+            bloco = (linha.strip()[3:].strip() or "texto") if bloco is None else None
+            yield linha, bloco or "cerca"
             continue
-        yield linha, not dentro
+        yield linha, bloco
 
 
 def secoes(texto: str) -> list[str]:
@@ -109,17 +115,20 @@ def sumario(texto: str) -> str:
 
 
 def buscar(lista: list[Guia], termo: str, limite: int = 20) -> list[Resultado]:
-    """Ocorrências de `termo` (sem acento, sem caixa), uma por seção de guia."""
+    """Ocorrências de `termo` (sem acento, sem caixa), uma por seção de guia.
+
+    Procura no texto e nos blocos de comando, mas não dentro dos diagramas
+    Mermaid (o trecho seria ilegível)."""
     alvo = normalizar(termo)
     if len(alvo) < 2:
         return []
     resultados: list[Resultado] = []
     for guia in lista:
         secao, vistos = guia.titulo, set()
-        for linha, fora in _linhas_fora_de_codigo(guia.texto):
-            if fora and linha.startswith("## "):
+        for linha, bloco in _linhas_com_bloco(guia.texto):
+            if bloco is None and linha.startswith("## "):
                 secao = linha[3:].strip()
-            if secao in vistos or alvo not in normalizar(linha):
+            if bloco in ("mermaid", "cerca") or secao in vistos or alvo not in normalizar(linha):
                 continue
             vistos.add(secao)
             texto = " ".join(linha.replace("`", "").replace("*", "").split())

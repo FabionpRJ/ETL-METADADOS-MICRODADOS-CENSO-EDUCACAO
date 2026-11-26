@@ -39,6 +39,9 @@ def test_busca_sem_acento_e_por_secao():
     assert "ContextVar guarda" in resultados[0].trecho
     assert documentacao.buscar(lista, "configuracao")[0].secao == "Configuração"      # sem acento
     assert documentacao.buscar(lista, "x") == []                                      # termo curto
+    com_diagrama = [Guia("c.md", "C", "# C\n## S\n```mermaid\nA[ContextVar]\n```\n```bash\npytest -m lento\n```\n")]
+    assert documentacao.buscar(com_diagrama, "contextvar") == []                      # não busca no Mermaid
+    assert documentacao.buscar(com_diagrama, "pytest")[0].trecho == "pytest -m lento"  # busca nos comandos
 
 
 def test_busca_nos_guias_reais():
@@ -126,6 +129,7 @@ def test_busca_leva_ao_guia_e_o_guia_sobrevive_a_troca_de_pagina():
     botao.click().run()
     assert at.selectbox[0].value == "03_percurso_de_um_processamento.md"
     assert at.session_state["etl"].guia_dev == "03_percurso_de_um_processamento.md"
+    assert at.text_input(key="busca_dev").value == ""          # a busca é limpa ao abrir o guia
     at.switch_page("interface/paginas/gerar.py").run()
     at.switch_page(AJUDA).run()
     assert at.selectbox[0].value == "03_percurso_de_um_processamento.md"
