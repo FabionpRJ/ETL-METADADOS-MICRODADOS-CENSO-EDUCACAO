@@ -9,4 +9,4 @@ rodape = "ETL_2.0 · uso interno · os insumos não saem desta máquina"
 # Endereço do repositório no GitHub (ex. "https://github.com/<organizacao>/<repo>").
 # Preenchido, os caminhos de código citados em Ajuda → Documentação para
 # desenvolvedores viram links para o arquivo no GitHub. Vazio: ficam como texto.
-repositorio_url = ""
+repositorio_url = "https://github.com/FabionpRJ/ETL-METADADOS-MICRODADOS-CENSO-EDUCACAO"

@@ -5,7 +5,8 @@ mudar com segurança. Quem só **usa** o app começa pelo
 [README do projeto](../../README.md) e por [nova_edicao.md](../nova_edicao.md).
 
 Estes guias aparecem também dentro do app, em **Ajuda → Documentação para
-desenvolvedores**. O texto é um só: os arquivos desta pasta.
+desenvolvedores**, junto com as [decisões de domínio](../decisoes.md) (último
+item do seletor). O texto é um só: os arquivos desta pasta e `docs/decisoes.md`.
 
 ## Por onde começar
 

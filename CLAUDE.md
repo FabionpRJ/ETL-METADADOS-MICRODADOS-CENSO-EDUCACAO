@@ -29,8 +29,9 @@ de paridade: `.referencia/saida/` (gerar com
   limiares, textos). `config/edicoes/<ano>.toml` = perfil de uma edição.
 - `interface/` — Streamlit. `telas/` desenha; `estado.py` é o único que toca
   `st.session_state`; `insumos.py` liga a sessão ao núcleo.
-- `docs/` — a tela de Ajuda lê `glossario.md`, `perguntas_frequentes.md`,
-  `nova_edicao.md` e `decisoes.md` daqui.
+- `docs/` — a tela de Ajuda lê `glossario.md`, `perguntas_frequentes.md` e
+  `nova_edicao.md` daqui (uma aba cada); `decisoes.md` aparece como guia no
+  seletor da "Documentação para desenvolvedores" (`GUIAS_EXTRAS`).
 - `docs/desenvolvimento/` — **guias para quem mantém o código** (receitas de
   manutenção, testes, armadilhas); também na aba "Documentação para
   desenvolvedores" da Ajuda, via `interface/documentacao.py`. Todo caminho e

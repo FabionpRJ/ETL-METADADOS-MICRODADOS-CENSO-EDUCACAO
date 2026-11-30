@@ -866,7 +866,8 @@ Funções puras (sem Streamlit), testadas em `tests/test_documentacao_app.py`.
 A tela (`interface/telas/ajuda.py`) só desenha o que estas funções devolvem.
 
 O texto é um só: os arquivos de `docs/desenvolvimento/`, os mesmos que o
-GitHub mostra. Duas coisas não funcionam iguais no app e no GitHub, e são
+GitHub mostra, mais os documentos de `docs/` listados em `GUIAS_EXTRAS`
+(as decisões de domínio), que entram no fim do seletor sem sair do lugar. Duas coisas não funcionam iguais no app e no GitHub, e são
 tratadas aqui:
 
 - **Links entre arquivos `.md`.** No app, um link que recarrega a página abre
@@ -883,14 +884,14 @@ sem reiniciar o servidor.
 
 Público:
 
-- classe `Guia` — Um arquivo de docs/desenvolvimento/.
+- classe `Guia` — Um guia: arquivo de docs/desenvolvimento/ ou de GUIAS_EXTRAS (em docs/).
 - classe `Resultado` — Um trecho que a busca encontrou.
 - classe `Parte` — Pedaço de um guia pronto para desenhar: "markdown" ou "mermaid".
-- `guias(pasta: Path=PASTA) -> list[Guia]` — Os guias: o índice primeiro, depois os demais pela ordem do nome (01_, 02_…).
+- `guias(pasta: Path=PASTA) -> list[Guia]` — Os guias: o índice primeiro, depois os demais pela ordem do nome (01_, 02_…) e, no fim, os de `GUIAS_EXTRAS` (que ficam na pasta acima).
 - `secoes(texto: str) -> list[str]` — Títulos `##` do guia, fora de blocos de código.
 - `sumario(texto: str) -> str` — Lista em Markdown das seções `##` (vazio se houver menos de 3).
 - `buscar(lista: list[Guia], termo: str, limite: int=20) -> list[Resultado]` — Ocorrências de `termo` (sem acento, sem caixa), uma por seção de guia.
-- `transformar_links(texto: str, titulos: dict[str, str], repositorio_url: str='') -> str` — Reescreve os links relativos (fora de blocos de código) para o app.
+- `transformar_links(texto: str, titulos: dict[str, str], repositorio_url: str='', pasta: str='docs/desenvolvimento') -> str` — Reescreve os links relativos (fora de blocos de código) para o app.
 - `separar_mermaid(texto: str) -> list[Parte]` — O texto em partes: Markdown e blocos ```mermaid (sem as cercas).
 - `preparar(guia: Guia, lista: list[Guia], repositorio_url: str='') -> list[Parte]` — O guia pronto para desenhar: links reescritos e diagramas separados.
 
@@ -965,10 +966,11 @@ Uma tela por arquivo; cada uma expõe `tela()`, chamada pelo script de `interfac
 
 Tela "Ajuda": a mesma documentação de docs/, para não duplicar texto.
 
-Quatro abas para quem usa o app (glossário, perguntas frequentes, roteiro de
-edição nova, decisões) e uma para quem mantém o código, "Documentação para
-desenvolvedores", com os guias de docs/desenvolvimento/ (a lógica de leitura,
-busca e links está em `interface/documentacao.py`).
+Três abas para quem usa o app (glossário, perguntas frequentes, roteiro de
+edição nova) e uma para quem mantém o código, "Documentação para
+desenvolvedores", com os guias de docs/desenvolvimento/ e as decisões de
+domínio (docs/decisoes.md) no mesmo seletor (a lógica de leitura, busca e
+links está em `interface/documentacao.py`).
 
 Público:
 

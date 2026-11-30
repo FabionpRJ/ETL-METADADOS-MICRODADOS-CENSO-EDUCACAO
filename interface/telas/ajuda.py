@@ -1,9 +1,10 @@
 """Tela "Ajuda": a mesma documentação de docs/, para não duplicar texto.
 
-Quatro abas para quem usa o app (glossário, perguntas frequentes, roteiro de
-edição nova, decisões) e uma para quem mantém o código, "Documentação para
-desenvolvedores", com os guias de docs/desenvolvimento/ (a lógica de leitura,
-busca e links está em `interface/documentacao.py`).
+Três abas para quem usa o app (glossário, perguntas frequentes, roteiro de
+edição nova) e uma para quem mantém o código, "Documentação para
+desenvolvedores", com os guias de docs/desenvolvimento/ e as decisões de
+domínio (docs/decisoes.md) no mesmo seletor (a lógica de leitura, busca e
+links está em `interface/documentacao.py`).
 """
 from __future__ import annotations
 
@@ -20,7 +21,6 @@ ABAS = (
     ("Glossário dos campos", "glossario.md"),
     ("Perguntas frequentes", "perguntas_frequentes.md"),
     ("Chegou uma edição nova", "nova_edicao.md"),
-    ("Decisões de domínio", "decisoes.md"),
 )
 ABA_DESENVOLVEDORES = "Documentação para desenvolvedores"
 _LINK_RELATIVO = re.compile(r"\[([^\]]+)\]\((?!https?://|#)[^)]+\)")
@@ -64,8 +64,9 @@ def _documentacao_desenvolvedores() -> None:
     if not lista:
         st.info("A pasta docs/desenvolvimento/ não foi encontrada.")
         return
-    st.caption("Para quem mantém o código: como o ETL funciona e como mudar com segurança. O mesmo texto "
-               "está em docs/desenvolvimento/ no repositório (com os diagramas renderizados no GitHub).")
+    st.caption("Para quem mantém o código: como o ETL funciona, como mudar com segurança e as decisões de "
+               "domínio que não se mudam sem o dono do conteúdo. O mesmo texto está em docs/desenvolvimento/ "
+               "e docs/decisoes.md no repositório (com os diagramas renderizados no GitHub).")
     s = sessao()
     titulos = {g.arquivo: g.titulo for g in lista}
     if s.guia_dev not in titulos:
@@ -84,7 +85,7 @@ def _documentacao_desenvolvedores() -> None:
                 st.code(parte.conteudo, language="mermaid")
                 if repositorio:
                     st.markdown(f"[Ver o diagrama no GitHub]"
-                                f"({repositorio.rstrip('/')}/blob/main/docs/desenvolvimento/{guia.arquivo})")
+                                f"({repositorio.rstrip('/')}/blob/main/{guia.pasta}/{guia.arquivo})")
         else:
             st.markdown(parte.conteudo)
 
@@ -92,7 +93,8 @@ def _documentacao_desenvolvedores() -> None:
 def tela() -> None:
     """Desenha a página Ajuda."""
     tema.cabecalho("Ajuda", "Glossário dos campos do Metadata Editor, perguntas frequentes, o roteiro para "
-                            "uma edição nova e a documentação para quem mantém o código. O mesmo conteúdo "
+                            "uma edição nova e a documentação para quem mantém o código (com as "
+                            "decisões de domínio). O mesmo conteúdo "
                             "está em docs/, no repositório.")
     abas = st.tabs([titulo for titulo, _ in ABAS] + [ABA_DESENVOLVEDORES])
     for aba, (_, nome) in zip(abas, ABAS, strict=False):

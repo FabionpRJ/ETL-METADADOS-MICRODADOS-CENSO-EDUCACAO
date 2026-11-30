@@ -21,6 +21,8 @@ histórico detalhado, com diagnósticos e números, está em
 
 ### Mudado
 
+- Ajuda: as decisões de domínio (`docs/decisoes.md`) saíram da aba própria e
+  viraram um guia no seletor da **Documentação para desenvolvedores**.
 - Docstrings em todos os módulos, classes e funções públicas (sem mudança de
   comportamento).
 

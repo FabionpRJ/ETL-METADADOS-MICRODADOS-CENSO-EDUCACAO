@@ -17,11 +17,14 @@ ABA = "Documentação para desenvolvedores"
 def test_guias_indice_primeiro_e_titulos():
     lista = documentacao.guias()
     assert lista[0].arquivo == "README.md"
-    assert [g.arquivo for g in lista[1:]] == sorted(g.arquivo for g in lista[1:])
+    proprios = [g.arquivo for g in lista if g.pasta == "docs/desenvolvimento"]
+    assert proprios[1:] == sorted(proprios[1:])
     titulos = {g.arquivo: g.titulo for g in lista}
     assert titulos["03_percurso_de_um_processamento.md"] == "Percurso de um processamento"
     assert titulos["08_referencia_dos_modulos.md"] == "Referência dos módulos"
-    assert len(lista) == 9
+    assert len(proprios) == 9
+    # As decisões de domínio entram no fim, lidas de docs/ (o arquivo não muda de lugar).
+    assert (lista[-1].arquivo, lista[-1].titulo, lista[-1].pasta) == ("decisoes.md", "Decisões de domínio", "docs")
 
 
 def test_secoes_ignoram_blocos_de_codigo_e_sumario():
@@ -52,14 +55,26 @@ def test_busca_nos_guias_reais():
 @pytest.mark.parametrize("link, esperado", [
     ("[Testes](05_testes.md)", "**Testes** (guia *Testes*, no seletor acima)"),
     ("[roteiro](../nova_edicao.md)", "**roteiro** (aba *Chegou uma edição nova* desta página)"),
+    ("[decisões](../decisoes.md)", "**decisões** (guia *Decisões de domínio*, no seletor acima)"),
     ("[arquitetura](../arquitetura.md#camadas)", "**arquitetura** (`docs/arquitetura.md` no repositório)"),
     ("[README](../../README.md)", "**README** (`README.md` no repositório)"),
     ("[`pipeline.py`](../../censo_etl/pipeline.py)", "**`pipeline.py`** (`censo_etl/pipeline.py` no repositório)"),
     ("[site](https://keepachangelog.com)", "[site](https://keepachangelog.com)"),
 ])
 def test_links_nao_recarregam_a_pagina(link, esperado):
-    titulos = {"05_testes.md": "Testes"}
+    titulos = {"05_testes.md": "Testes", "decisoes.md": "Decisões de domínio"}
     assert documentacao.transformar_links(link, titulos) == esperado
+
+
+@pytest.mark.parametrize("link, esperado", [
+    ("[histórico](historico.md)", "**histórico** (`docs/historico.md` no repositório)"),
+    ("[roteiro](nova_edicao.md)", "**roteiro** (aba *Chegou uma edição nova* desta página)"),
+    ("[Testes](desenvolvimento/05_testes.md)", "**Testes** (guia *Testes*, no seletor acima)"),
+    ("[D1](decisoes.md#d1)", "**D1** (guia *Decisões de domínio*, no seletor acima)"),
+])
+def test_links_de_guia_extra_partem_de_docs(link, esperado):
+    titulos = {"05_testes.md": "Testes", "decisoes.md": "Decisões de domínio"}
+    assert documentacao.transformar_links(link, titulos, pasta="docs") == esperado
 
 
 def test_links_para_o_github_com_repositorio_configurado():
@@ -105,10 +120,12 @@ def _ajuda() -> AppTest:
     return at
 
 
-def test_aba_existe_e_as_quatro_anteriores_nao_mudaram():
+def test_abas_e_decisoes_dentro_da_documentacao():
     at = _ajuda()
     assert [t.label for t in at.tabs] == ["Glossário dos campos", "Perguntas frequentes",
-                                         "Chegou uma edição nova", "Decisões de domínio", ABA]
+                                         "Chegou uma edição nova", ABA]
+    at.selectbox[0].set_value("decisoes.md").run()
+    assert any("D1. Códigos especiais" in m.value for m in at.markdown)
     assert not at.exception
 
 
