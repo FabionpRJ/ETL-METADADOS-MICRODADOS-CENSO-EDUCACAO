@@ -315,6 +315,7 @@ do insumo:
 
 Público:
 
+- `detectar_pesquisa(nomes) -> str` — `EDUCACAO_SUPERIOR` se algum nome (dicionário, zip…) traz um marcador de `textos.marcadores_educacao_superior`; senão `ESCOLAR`.
 - `prefixo_edicao(ano: str | int | None) -> str` — `ceb2025_`, ou `ceb_` sem ano.
 - `base_saida_de_aba(aba: str) -> str | None` — Nome da aba em forma de arquivo: "Tabela_de_Matrícula" → "tabela_de_matricula", "Cadastro Escolas" → "cadastro_escolas". Sem o "microdados_" inicial, que o nome de saída já tem.
 - `nome_saida(tabela: str, ano: str | int | None, base: str | None=None) -> str` — Nome-base do artefato de uma tabela, ex. `ceb2025_microdados_tabela_de_gestor`.
@@ -664,7 +665,9 @@ para o callback `progresso(fração, mensagem)`; os avisos também são
 devolvidos em `ResultadoExecucao.avisos`.
 
 O que este módulo NÃO faz: detectar o ano (quem chama aplica
-`edicao.detectar_ano_em_cascata` e passa `ano`), escolher a configuração
+`edicao.detectar_ano_em_cascata` e passa `ano`; a pesquisa — Censo Escolar
+ou da Educação Superior — é deduzida do nome do dicionário quando `pesquisa`
+não vem), escolher a configuração
 (quem chama passa `configuracao`, senão vale a ativa) nem empacotar o zip
 (`servico.empacotar`).
 
@@ -672,7 +675,7 @@ Público:
 
 - classe `ResultadoTabela` — Resumo e dados em memória de uma tabela processada.
 - classe `ResultadoExecucao` — O que `gerar_metadados` devolve: caminhos gravados, tabelas e avisos.
-- `gerar_metadados(caminho_dicionario: Path, pasta_saida: Path, pasta_questionarios: Path | None=None, caminho_caderno: Path | None=None, *, ano: str | None=None, tabelas_alvo: list[str] | None=None, gerar_html: bool=True, incluir_questionarios: bool=True, configuracao: Configuracao | None=None, progresso: Progresso | None=None, cancelar: Cancelar | None=None) -> ResultadoExecucao` — Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
+- `gerar_metadados(caminho_dicionario: Path, pasta_saida: Path, pasta_questionarios: Path | None=None, caminho_caderno: Path | None=None, *, ano: str | None=None, pesquisa: str | None=None, tabelas_alvo: list[str] | None=None, gerar_html: bool=True, incluir_questionarios: bool=True, configuracao: Configuracao | None=None, progresso: Progresso | None=None, cancelar: Cancelar | None=None) -> ResultadoExecucao` — Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
 - `configuracao_ativa(cfg: Configuracao | None)` — Contexto que ativa `cfg` (ou não muda nada, se None).
 - `enriquecer(tabela: TabelaDicionario, questoes: list[str], caderno: dict[str, dict], conceitos: dict[str, dict]) -> tuple[dict[str, EnriquecimentoVariavel], dict[str, float]]` — Enriquecimento de cada variável e a pontuação da questão casada.
 - `linhas_do_relatorio(tabela: TabelaDicionario, enriquecimento: dict[str, EnriquecimentoVariavel], pontos_questao: dict[str, float], revisao: dict[str, str] | None=None) -> list[LinhaRelatorio]` — Uma linha por variável. `revisao` ({variável: resumo}) preenche a coluna de revisão manual, que só existe quando houve revisão.
@@ -711,7 +714,7 @@ JSON em memória depois de uma revisão de casamentos (`analise.revisao`).
 Público:
 
 - classe `EnriquecimentoVariavel` — O que as fontes opcionais acrescentam a uma variável.
-- `universo_publicacao(ano: str | int | None) -> str` — `var_universe`: a população, igual nas seis tabelas (dados agregados por escola).
+- `universo_publicacao(ano: str | int | None, pesquisa: str='escolar') -> str` — `var_universe`: a população, igual em todas as tabelas da edição (D5).
 - `anos_coletados(var: Variavel) -> str` — "Coletado em 2025" ou "Coletado em: 2019–2025" (anos marcados "s").
 - `nota_descontinuada(var: Variavel, ano_dicionario: str | None) -> str` — "n" na coluna do ano do dicionário = descontinuada naquele ano.
 - `opcoes_estatisticas(var: Variavel) -> dict` — `sum_stats_options`. Sem pesos: o Censo é enumeração completa (D10).

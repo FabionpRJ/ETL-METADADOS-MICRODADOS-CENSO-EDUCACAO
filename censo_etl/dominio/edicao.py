@@ -24,6 +24,31 @@ from censo_etl.texto import sem_acento
 
 ANO_VALIDO = range(1990, 2101)
 
+# Qual censo do INEP publicou os insumos.
+ESCOLAR = "escolar"
+EDUCACAO_SUPERIOR = "educacao_superior"
+PESQUISAS = (ESCOLAR, EDUCACAO_SUPERIOR)
+
+
+def detectar_pesquisa(nomes) -> str:
+    """`EDUCACAO_SUPERIOR` se algum nome (dicionário, zip…) traz um marcador de
+    `textos.marcadores_educacao_superior`; senão `ESCOLAR`.
+
+    Ex.: "dicionário_dados_educação_superior_2023.xlsx",
+    "microdados_censo_da_educacao_superior_2023.zip"."""
+    marcadores = [_nome_comparavel(m) for m in ativa().textos.marcadores_educacao_superior]
+    for nome in nomes:
+        if nome is None:
+            continue
+        texto = _nome_comparavel(Path(str(nome)).name)
+        if any(m and m in texto for m in marcadores):
+            return EDUCACAO_SUPERIOR
+    return ESCOLAR
+
+
+def _nome_comparavel(texto: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", sem_acento(texto).lower()).split())
+
 
 def prefixo_edicao(ano: str | int | None) -> str:
     """`ceb2025_`, ou `ceb_` sem ano."""

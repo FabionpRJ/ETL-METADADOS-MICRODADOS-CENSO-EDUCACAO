@@ -20,7 +20,13 @@ import streamlit as st
 
 import censo_etl.pipeline as pipeline
 from censo_etl.configuracao import ConfiguracaoInvalida
-from censo_etl.dominio.edicao import detectar_ano_em_cascata, prefixo_edicao
+from censo_etl.configuracao import usar as usar_configuracao
+from censo_etl.dominio.edicao import (
+    EDUCACAO_SUPERIOR,
+    detectar_ano_em_cascata,
+    detectar_pesquisa,
+    prefixo_edicao,
+)
 from censo_etl.erros import EntradaInvalida
 from censo_etl.leitores.dicionario import tabelas_em_ordem
 from censo_etl.logs import registrar_saida, remover_saida
@@ -245,7 +251,12 @@ def _processar(s: Sessao, entradas: Entradas, tabelas: list[str], gerar_html: bo
             outros = [caderno, *(sorted(pasta_q.glob("*.pdf")) if pasta_q else []), *extras]
             ano = detectar_ano_em_cascata(dicionario, outros)
             cfg = configuracao_da_sessao(s, ano)
-            janela.escrever(f"Dicionário   : {dicionario.name}\n"
+            with usar_configuracao(cfg):
+                pesquisa = detectar_pesquisa([dicionario, *extras])
+            nome_pesquisa = ("Censo da Educação Superior" if pesquisa == EDUCACAO_SUPERIOR
+                             else "Censo Escolar")
+            janela.escrever(f"Pesquisa     : {nome_pesquisa}\n"
+                            f"Dicionário   : {dicionario.name}\n"
                             f"Questionários: {pasta_q.name if pasta_q else 'não fornecidos'}\n"
                             f"Caderno      : {caderno.name if caderno else 'não fornecido'}\n"
                             f"Tabelas      : {', '.join(tabelas)}\n"
@@ -253,7 +264,7 @@ def _processar(s: Sessao, entradas: Entradas, tabelas: list[str], gerar_html: bo
                             f"(saída como {prefixo_edicao(ano)}microdados_tabela_*)\n"
                             f"Configuração : {', '.join(Path(o).name for o in cfg.origens)}")
             resultado = pipeline.gerar_metadados(
-                dicionario, Path(tmp) / "saida", pasta_q, caderno, ano=ano,
+                dicionario, Path(tmp) / "saida", pasta_q, caderno, ano=ano, pesquisa=pesquisa,
                 tabelas_alvo=tabelas, gerar_html=gerar_html, incluir_questionarios=incluir,
                 configuracao=cfg, progresso=lambda f, m: avancar(0.05 + 0.9 * f, m))
             avancar(0.97, "Empacotando os metadados...")

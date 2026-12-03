@@ -10,6 +10,15 @@ def test_parse_categoria():
     assert notas == ["Não se aplica a extintas"]
 
 
+def test_parse_categoria_do_censo_da_educacao_superior():
+    # Célula como vem no dicionário do Censo Superior: "N. Rótulo" e "(.)" para ausente.
+    rotulos, notas = parse_categoria(
+        "0. Não\n1. Sim\n(.) Não aplicável (Local de oferta no exterior)")
+    assert rotulos == {0: "Não", 1: "Sim"}
+    assert notas == ["(.) Não aplicável (Local de oferta no exterior)"]
+    assert parse_categoria("1.5 metros") == ({}, ["1.5 metros"])     # sem espaço após o ponto: não é código
+
+
 def test_parse_categoria_texto_solto_vira_nota():
     assert parse_categoria("Texto livre\ncontinua") == ({}, ["Texto livre continua"])
     assert parse_categoria(None) == ({}, [])

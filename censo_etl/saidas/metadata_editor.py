@@ -34,10 +34,18 @@ class EnriquecimentoVariavel:
     conceito: dict | None = None         # conceito casado (var_concept)
 
 
-def universo_publicacao(ano: str | int | None) -> str:
-    """`var_universe`: a população, igual nas seis tabelas (dados agregados por escola)."""
+def universo_publicacao(ano: str | int | None, pesquisa: str = "escolar") -> str:
+    """`var_universe`: a população, igual em todas as tabelas da edição (D5).
+
+    Censo Escolar: escolas de educação básica; Censo da Educação Superior
+    (`pesquisa="educacao_superior"`): instituições de educação superior,
+    públicas e privadas."""
     textos = ativa().textos
-    return textos.universo.format(ano=ano) if ano else textos.universo_sem_ano
+    if pesquisa == "educacao_superior":
+        modelo, sem_ano = textos.universo_educacao_superior, textos.universo_educacao_superior_sem_ano
+    else:
+        modelo, sem_ano = textos.universo, textos.universo_sem_ano
+    return modelo.format(ano=ano) if ano else sem_ano
 
 
 def anos_coletados(var: Variavel) -> str:
@@ -203,7 +211,7 @@ def montar_payload(
     """O JSON inteiro de uma tabela (`datafile` + `variables`), em memória."""
     fid = fid_da_tabela(tabela)
     # O universo segue o ano do DICIONÁRIO, não o ano que nomeia a saída (D5).
-    universo = universo_publicacao(tabela.ano_dicionario or ano)
+    universo = universo_publicacao(tabela.ano_dicionario or ano, tabela.pesquisa)
     return {
         "datafile": montar_datafile(tabela, ano),
         "variables": [

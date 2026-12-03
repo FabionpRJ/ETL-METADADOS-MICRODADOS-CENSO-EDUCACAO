@@ -10,7 +10,9 @@ para o callback `progresso(fração, mensagem)`; os avisos também são
 devolvidos em `ResultadoExecucao.avisos`.
 
 O que este módulo NÃO faz: detectar o ano (quem chama aplica
-`edicao.detectar_ano_em_cascata` e passa `ano`), escolher a configuração
+`edicao.detectar_ano_em_cascata` e passa `ano`; a pesquisa — Censo Escolar
+ou da Educação Superior — é deduzida do nome do dicionário quando `pesquisa`
+não vem), escolher a configuração
 (quem chama passa `configuracao`, senão vale a ativa) nem empacotar o zip
 (`servico.empacotar`).
 """
@@ -24,7 +26,13 @@ from pathlib import Path
 
 from censo_etl import cache, configuracao
 from censo_etl.configuracao import Configuracao
-from censo_etl.dominio.edicao import nome_censo_html, prefixo_edicao
+from censo_etl.dominio.edicao import (
+    EDUCACAO_SUPERIOR,
+    PESQUISAS,
+    detectar_pesquisa,
+    nome_censo_html,
+    prefixo_edicao,
+)
 from censo_etl.dominio.modelos import TabelaDicionario
 from censo_etl.dominio.tabelas import rotulo
 from censo_etl.enriquecimento.casamento import (
@@ -79,6 +87,7 @@ class ResultadoTabela:
 class ResultadoExecucao:
     """O que `gerar_metadados` devolve: caminhos gravados, tabelas e avisos."""
     ano: str | None
+    pesquisa: str = "escolar"                 # edicao.ESCOLAR ou edicao.EDUCACAO_SUPERIOR
     jsons: list[Path] = field(default_factory=list)
     censo_html: Path | None = None
     relatorio: Path | None = None
@@ -101,6 +110,7 @@ def gerar_metadados(
     caminho_caderno: Path | None = None,
     *,
     ano: str | None = None,
+    pesquisa: str | None = None,
     tabelas_alvo: list[str] | None = None,
     gerar_html: bool = True,
     incluir_questionarios: bool = True,
@@ -110,15 +120,22 @@ def gerar_metadados(
 ) -> ResultadoExecucao:
     """Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
 
+    `pesquisa` (`edicao.PESQUISAS`; None = deduzida do nome do dicionário)
+    decide o texto de var_universe.
+
     `configuracao` (padrão: a ativa) vale durante toda a execução. `cancelar()`
     é consultado entre as etapas; se devolver True, levanta
     `ProcessamentoCancelado`.
     """
     etapas = _Etapas(progresso, cancelar)
     with configuracao_ativa(configuracao) as cfg, _coletar_avisos() as avisos:
+        if pesquisa is None:
+            pesquisa = detectar_pesquisa([caminho_dicionario])
+        elif pesquisa not in PESQUISAS:
+            raise EntradaInvalida(f"Pesquisa desconhecida: {pesquisa!r} (use {', '.join(PESQUISAS)}).")
         resultado = _executar(caminho_dicionario, pasta_saida, pasta_questionarios,
-                              caminho_caderno, ano, tabelas_alvo, gerar_html, incluir_questionarios,
-                              cfg, etapas)
+                              caminho_caderno, ano, pesquisa, tabelas_alvo, gerar_html,
+                              incluir_questionarios, cfg, etapas)
     resultado.avisos = avisos
     resultado.configuracao = cfg.origens
     etapas.avancar(1.0, "Concluído")
@@ -149,6 +166,7 @@ def _executar(
     pasta_questionarios: Path | None,
     caminho_caderno: Path | None,
     ano: str | None,
+    pesquisa: str,
     tabelas_alvo: list[str] | None,
     gerar_html: bool,
     incluir_questionarios: bool,
@@ -160,8 +178,12 @@ def _executar(
     etapas.avancar(0.0, "Lendo o dicionário de variáveis")
     _registrar_inicio(caminho_dicionario, ano)
     todas, alvo = _ler_e_recortar(caminho_dicionario, tabelas_alvo)
+    for tabela in todas.values():
+        tabela.pesquisa = pesquisa
+    if pesquisa == EDUCACAO_SUPERIOR:
+        log.info("  Pesquisa: Censo da Educação Superior (var_universe: instituições de educação superior).")
     pasta_saida.mkdir(parents=True, exist_ok=True)
-    resultado = ResultadoExecucao(ano=ano)
+    resultado = ResultadoExecucao(ano=ano, pesquisa=pesquisa)
 
     etapas.avancar(_FRACAO_DICIONARIO, "Lendo o Caderno de Conceitos")
     leitor = LeitorQuestionarios()

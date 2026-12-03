@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 from censo_etl import configuracao
-from censo_etl.dominio.edicao import detectar_ano_censo, detectar_ano_em_cascata
+from censo_etl.dominio.edicao import PESQUISAS, detectar_ano_censo, detectar_ano_em_cascata, detectar_pesquisa
 from censo_etl.erros import EntradaInvalida
 from censo_etl.insumos.pacote import classificar_nomes
 from censo_etl.logs import registrar_saida
@@ -59,9 +59,11 @@ def _gerar(args: argparse.Namespace) -> int:
     cfg = _configuracao(args, ano)
     for origem in cfg.origens[1:]:
         print(f"Perfil aplicado: {origem}")
+    with configuracao.usar(cfg):
+        pesquisa = args.pesquisa or detectar_pesquisa([dicionario, caderno])
 
     resultado = gerar_metadados(
-        dicionario, Path(args.pasta_saida), questionarios, caderno, ano=ano,
+        dicionario, Path(args.pasta_saida), questionarios, caderno, ano=ano, pesquisa=pesquisa,
         tabelas_alvo=args.tabelas, gerar_html=not args.sem_html,
         incluir_questionarios=not args.sem_questionarios_no_html, configuracao=cfg,
     )
@@ -212,6 +214,9 @@ def criar_parser() -> argparse.ArgumentParser:
     p.add_argument("pasta_questionarios", nargs="?", help="Pasta com os questionários PDF")
     p.add_argument("caderno", nargs="?", help="Caderno de Conceitos PDF (padrão: o do diretório atual)")
     p.add_argument("--ano", help="Ano da edição (padrão: detectado pelos nomes dos insumos)")
+    p.add_argument("--pesquisa", choices=PESQUISAS,
+                   help="Censo Escolar ou da Educação Superior; muda var_universe "
+                        "(padrão: detectado pelos nomes dos insumos)")
     p.add_argument("--sem-html", action="store_true", help="Não gerar o censo.html")
     p.add_argument("--sem-questionarios-no-html", action="store_true",
                    help="Não incluir os questionários no censo.html")

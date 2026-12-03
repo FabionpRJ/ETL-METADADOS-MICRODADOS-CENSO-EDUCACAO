@@ -13,7 +13,10 @@ essenciais = ["ordem", "nome", "descricao"]
 
 # Linhas da célula "Categoria" que são código + rótulo. Expressão regular com
 # dois grupos: o código (inteiro) e o rótulo. A primeira que casar vale.
-padroes_categoria = ['^\s*(-?\d+)\s*-\s*(\S.*)$']   # "1 - Federal"
+padroes_categoria = [
+    '^\s*(-?\d+)\s*-\s*(\S.*)$',    # "1 - Federal" (Censo Escolar)
+    '^\s*(-?\d+)\s*\.\s+(\S.*)$',   # "1. Sim" (Censo da Educação Superior); "1.5" não casa
+]
 
 # Como reconhecer cada coluna pelo TEXTO do cabeçalho, já normalizado (sem
 # acento, minúsculo, pontuação vira espaço): `igual` (texto inteiro) ou

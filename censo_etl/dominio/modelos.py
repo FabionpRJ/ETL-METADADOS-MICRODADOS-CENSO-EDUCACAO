@@ -50,3 +50,6 @@ class TabelaDicionario:
     rotulo: str | None = None        # nome da tabela: o nome da aba (`nome_de_aba`)
     base_saida: str | None = None    # o mesmo, para os arquivos (`edicao.base_saida_de_aba`)
     diagnostico: DiagnosticoAba = field(default_factory=DiagnosticoAba)
+    # Qual censo publicou o dicionário (`edicao.detectar_pesquisa`): decide o
+    # texto de var_universe. Posto pelo pipeline.
+    pesquisa: str = "escolar"

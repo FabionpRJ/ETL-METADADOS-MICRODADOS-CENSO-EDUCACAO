@@ -40,6 +40,9 @@ from censo_etl.texto import espacos_normalizados, normalizar
 log = logging.getLogger(__name__)
 
 _NOTA_CATEGORIA_RE = re.compile(r"^\s*-\s+(\S.*)$")          # "- Não se aplica a ..."
+# "(.) Não aplicável (...)": no Censo da Educação Superior, o "." marca o valor
+# ausente nos dados; a nota guarda a marca.
+_NOTA_AUSENTE_RE = re.compile(r"^\s*(\(\.\)\s*\S.*)$")
 # Nota que tem cara de código em outra notação ("1 = Federal", "2: Estadual"):
 # provável formato novo de categoria, que viraria nota sem aviso. Um formato
 # novo se aceita acrescentando o padrão em config/dicionario.toml.
@@ -70,7 +73,7 @@ def parse_categoria(texto) -> tuple[dict[int, str], list[str]]:
             continue
         if m := next((m for p in padroes if (m := p.match(linha))), None):
             entradas.append(["codigo", int(m.group(1)), m.group(2).strip()])
-        elif m := _NOTA_CATEGORIA_RE.match(linha):
+        elif m := (_NOTA_CATEGORIA_RE.match(linha) or _NOTA_AUSENTE_RE.match(linha)):
             entradas.append(["nota", None, m.group(1).strip()])
         elif entradas:
             entradas[-1][2] = (entradas[-1][2] + " " + linha.strip()).strip()

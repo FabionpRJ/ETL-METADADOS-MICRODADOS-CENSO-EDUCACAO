@@ -1,9 +1,13 @@
+import pytest
+
 from censo_etl.configuracao import padrao
+from censo_etl.dominio.edicao import detectar_pesquisa
 from censo_etl.dominio.modelos import TabelaDicionario, Variavel
 from censo_etl.saidas.metadata_editor import (
     EnriquecimentoVariavel,
     anos_coletados,
     montar_datafile,
+    montar_payload,
     montar_variavel,
     nota_descontinuada,
     opcoes_estatisticas,
@@ -109,7 +113,31 @@ def test_universo_e_datafile():
     assert universo_publicacao(None) == padrao().textos.universo_sem_ano == (
         "Escola de Educação Básica declarada no Censo Escolar")
     tabela = TabelaDicionario("gestor", "Dicionário - Gestor", [var("A"), var("B")], "2025")
+    assert montar_payload(tabela, "2025", {})["variables"][0]["var_universe"] == (
+        "Escola de Educação Básica declarada em 2025")
     assert montar_datafile(tabela, "2025") == {
         "file_id": "F5", "fid": "F5", "file_name": "ceb2025_microdados_tabela_gestor_escolar.sav",
         "labl": "Dicionário - Gestor", "var_count": 2, "case_count": 0,
     }
+
+
+def test_universo_do_censo_da_educacao_superior():
+    assert universo_publicacao("2023", "educacao_superior") == (
+        "Instituição de Educação Superior (IES), pública ou privada, declarada em 2023")
+    assert universo_publicacao(None, "educacao_superior") == (
+        "Instituição de Educação Superior (IES), pública ou privada, declarada no Censo da Educação Superior")
+    tabela = TabelaDicionario("ies", "IES", [var("A")], "2023", fid="F1", pesquisa="educacao_superior")
+    assert montar_payload(tabela, "2023", {})["variables"][0]["var_universe"].startswith(
+        "Instituição de Educação Superior (IES)")
+
+
+@pytest.mark.parametrize("nomes, esperado", [
+    (["dicionário_dados_educação_superior_2023.xlsx"], "educacao_superior"),
+    (["dicionario.xlsx", "microdados_censo_da_educacao_superior_2023.zip"], "educacao_superior"),
+    (["anexos/Dicionario_CENSUP_2022.xlsx"], "educacao_superior"),
+    (["dicionário_dados_educação_básica.xlsx", "ceb2025_CSV.zip"], "escolar"),
+    (["Tabela_Curso_Superior_2025.csv", None], "escolar"),   # Censo Escolar também fala em "superior"
+    ([], "escolar"),
+])
+def test_detectar_pesquisa(nomes, esperado):
+    assert detectar_pesquisa(nomes) == esperado

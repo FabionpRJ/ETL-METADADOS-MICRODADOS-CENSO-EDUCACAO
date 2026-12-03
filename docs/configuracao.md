@@ -101,7 +101,7 @@ reduzidos, sem as `tokens_ruido`. `"Tabela_Gestor_Escolar_2025"` vira
 | `sinonimos_tipo` | `{}` | ex. `{ Inteiro = "Num" }` |
 | `linhas_procura_cabecalho` | 30 | onde procurar a linha de cabeçalho |
 | `essenciais` | ordem, nome, descricao | sem elas, a linha não é cabeçalho |
-| `padroes_categoria` | `'^\s*(-?\d+)\s*-\s*(\S.*)$'` | linhas de categoria (código, rótulo); a 1ª que casar vale |
+| `padroes_categoria` | `'^\s*(-?\d+)\s*-\s*(\S.*)$'` (`1 - Federal`, Censo Escolar) e `'^\s*(-?\d+)\s*\.\s+(\S.*)$'` (`1. Sim`, Censo da Educação Superior) | linhas de categoria (código, rótulo); a 1ª que casar vale |
 | `colunas.<coluna>` | `igual` / `comeca_com` / `posicao` | como reconhecer `ordem`, `nome`, `descricao`, `tipo`, `tamanho`, `categoria`, `anos` pelo texto normalizado do cabeçalho; `posicao` é o plano B |
 | `notas.comeca_com` | `nota` | coluna de notas (opcional) |
 
@@ -151,6 +151,9 @@ impressão da configuração entra na impressão digital).
 | `prefixo_edicao` | `ceb` |
 | `universo` | `Escola de Educação Básica declarada em {ano}` |
 | `universo_sem_ano` | `Escola de Educação Básica declarada no Censo Escolar` |
+| `marcadores_educacao_superior` | `["educacao superior", "censup"]` — no nome do dicionário ou do zip, indicam o Censo da Educação Superior |
+| `universo_educacao_superior` | `Instituição de Educação Superior (IES), pública ou privada, declarada em {ano}` |
+| `universo_educacao_superior_sem_ano` | `Instituição de Educação Superior (IES), pública ou privada, declarada no Censo da Educação Superior` |
 | `coletado_um_ano` | `Coletado em {ano}` |
 | `coletado_intervalo` | `Coletado em: {inicio}–{fim}` |
 | `descontinuada` | `Variável descontinuada no ano de {ano}.` |

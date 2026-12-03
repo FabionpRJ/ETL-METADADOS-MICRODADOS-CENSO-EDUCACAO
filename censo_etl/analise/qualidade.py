@@ -110,7 +110,7 @@ def json_da_variavel(resultado: ResultadoExecucao, tabela: str, variavel: str) -
             continue
         for i, v in enumerate(r.tabela.variaveis, start=1):
             if v.nome == variavel:
-                universo = universo_publicacao(r.tabela.ano_dicionario or resultado.ano)
+                universo = universo_publicacao(r.tabela.ano_dicionario or resultado.ano, r.tabela.pesquisa)
                 return montar_variavel(v, i, fid_da_tabela(r.tabela), universo, r.tabela.ano_dicionario,
                                        r.enriquecimento.get(v.nome))
     return None

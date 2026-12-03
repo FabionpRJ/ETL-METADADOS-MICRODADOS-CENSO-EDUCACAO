@@ -192,8 +192,10 @@ de cabeçalho, padrões de categoria e tipos em [config/dicionario.toml](../conf
 - Tipo: célula vazia → `tipo_padrao` (`Num`); grafia em `sinonimos_tipo` vira
   o tipo conhecido (padrão: nenhum sinônimo).
 - Categorias (`parse_categoria`): linha que casa com um dos
-  `padroes_categoria` (padrão: só `1 - Federal`) vira código; `- Não se aplica…`
-  vira nota de aplicabilidade; linha sem padrão continua a anterior (ou vira
+  `padroes_categoria` (padrão: `1 - Federal`, do Censo Escolar, e `1. Sim`, do
+  Censo da Educação Superior) vira código; `- Não se aplica…` e `(.) Não
+  aplicável…` (o "." marca o valor ausente no Censo Superior) viram nota de
+  aplicabilidade; linha sem padrão continua a anterior (ou vira
   nota, se for a primeira).
 - `ano_dicionario` = última coluna de anos de coleta.
 - Abas não reconhecidas: aviso e ignoradas.
@@ -272,7 +274,7 @@ Cada variável tem **35 campos**, nesta ordem: `uid`, `sid`, `fid`, `vid`,
 | `var_imputation` | descrição dos códigos especiais (§7.2) |
 | `sum_stats_options` | na ordem: `Data` → min/max; `NO_ENTIDADE` → nada; LATITUDE/LONGITUDE ou prefixo `QT_` → min/max/mean/stdev; alguma categoria **real** → freq; `Num` sem prefixo `CO_`/`NU_`/`ID_` → min/max/mean/stdev. `missing`/`vald` sempre; pesos nunca |
 | `var_intrvl` / `interval_type` | `"contin"` se `mean`, senão `"discrete"` |
-| `var_universe` | `"Escola de Educação Básica declarada em {ano do dicionário}"`; sem ano, `"Escola de Educação Básica declarada no Censo Escolar"` |
+| `var_universe` | `"Escola de Educação Básica declarada em {ano do dicionário}"`; sem ano, `"Escola de Educação Básica declarada no Censo Escolar"`. No Censo da Educação Superior (D5): `"Instituição de Educação Superior (IES), pública ou privada, declarada em {ano do dicionário}"`; sem ano, `"Instituição de Educação Superior (IES), pública ou privada, declarada no Censo da Educação Superior"` |
 | `var_notes` | por `\n`: notas do dicionário; `"Coletado em 2025"` ou `"Coletado em: 2019–2025"`; `"Variável descontinuada no ano de {ano}."` se a coluna do ano do dicionário for `"n"` |
 | `var_txt` | definição do Caderno; na falta, a descrição do dicionário |
 | `var_qstn_ivuinstr` | orientação do Caderno e destaque "Importante!"/"Você sabia?", nessa ordem, por `\n` |

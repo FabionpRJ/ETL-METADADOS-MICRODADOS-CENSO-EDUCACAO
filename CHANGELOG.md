@@ -21,6 +21,13 @@ histórico detalhado, com diagnósticos e números, está em
 
 ### Mudado
 
+- Dicionário do Censo da Educação Superior: categorias no formato `0. Não` /
+  `1. Sim` agora viram rótulos de valor (`var_catgry_labels`) — antes eram lidas
+  como nota e as variáveis chegavam sem categorias ao Metadata Editor. Linhas
+  `(.) Não aplicável…` viram nota de aplicabilidade.
+- `var_universe` no Censo da Educação Superior: "Instituição de Educação
+  Superior (IES), pública ou privada, declarada em {ano}". A pesquisa é
+  detectada pelo nome do dicionário ou do zip; na CLI, `--pesquisa` (D5).
 - Ajuda: as decisões de domínio (`docs/decisoes.md`) saíram da aba própria e
   viraram um guia no seletor da **Documentação para desenvolvedores**.
 - Docstrings em todos os módulos, classes e funções públicas (sem mudança de

@@ -124,6 +124,9 @@ class Textos:
     prefixo_edicao: str
     universo: str
     universo_sem_ano: str
+    marcadores_educacao_superior: tuple[str, ...]
+    universo_educacao_superior: str
+    universo_educacao_superior_sem_ano: str
     coletado_um_ano: str
     coletado_intervalo: str
     descontinuada: str
@@ -405,7 +408,9 @@ def _formato(dados: dict) -> Formato:
 
 def _textos(dados: dict) -> Textos:
     r = _Leitor(dados, "textos")
-    resultado = Textos(**{campo: r.texto(campo) for campo in Textos.__dataclass_fields__})
+    listas = {"marcadores_educacao_superior"}
+    resultado = Textos(**{campo: r.textos(campo, vazio=False) if campo in listas else r.texto(campo)
+                          for campo in Textos.__dataclass_fields__})
     r.fim()
     return resultado
 

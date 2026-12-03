@@ -62,6 +62,13 @@ tabelas: nesta publicação os microdados são agregados por escola. O ano é a
 última coluna de "Coleta por ano" — o mesmo de D4 —, não o ano detectado pelo
 nome dos arquivos. Os anos de coleta ficam em `var_notes`.
 
+**Censo da Educação Superior.** Os dados são declarados por todas as
+instituições de educação superior, públicas e privadas; o universo passa a ser
+"Instituição de Educação Superior (IES), pública ou privada, declarada em {ano}" (sem ano: "Instituição de Educação Superior (IES), pública ou privada, declarada no Censo da Educação Superior"). A pesquisa é
+reconhecida pelo nome do dicionário ou do zip do INEP — "educação superior" ou
+"censup", em `textos.marcadores_educacao_superior` —; a CLI aceita
+`--pesquisa educacao_superior` para forçar. Sem marcador, vale o Censo Escolar.
+
 **Status.** O texto foi redigido de forma conservadora e merece revisão de quem
 conhece o domínio.
 

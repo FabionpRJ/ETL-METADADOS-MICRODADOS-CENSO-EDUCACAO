@@ -8,6 +8,14 @@ prefixo_edicao = "ceb"
 universo = "Escola de Educação Básica declarada em {ano}"
 universo_sem_ano = "Escola de Educação Básica declarada no Censo Escolar"
 
+# Censo da Educação Superior: reconhecido quando o nome do dicionário (ou do zip
+# do INEP) contém um destes marcadores — comparação sem acento, sem caixa e com
+# "_" e "-" lidos como espaço. Os dados são declarados por todas as instituições
+# de educação superior, públicas e privadas (docs/decisoes.md D5).
+marcadores_educacao_superior = ["educacao superior", "censup"]
+universo_educacao_superior = "Instituição de Educação Superior (IES), pública ou privada, declarada em {ano}"
+universo_educacao_superior_sem_ano = "Instituição de Educação Superior (IES), pública ou privada, declarada no Censo da Educação Superior"
+
 # var_notes: anos marcados "s" na matriz "Coleta por ano".
 coletado_um_ano = "Coletado em {ano}"
 coletado_intervalo = "Coletado em: {inicio}–{fim}"
