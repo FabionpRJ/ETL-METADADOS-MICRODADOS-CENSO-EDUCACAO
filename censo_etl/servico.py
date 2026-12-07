@@ -132,12 +132,16 @@ def texto_estimativa(tem_caderno: bool, tem_questionarios: bool) -> str:
 
 def resumo_para_copiar(r: ResultadoApp, ano: str | None, tabelas: list[str]) -> str:
     """Texto pronto para colar num e-mail ou chamado."""
+    superior = r.resultado is not None and r.resultado.pesquisa == "educacao_superior"
     linhas = [
-        "Processamento do ETL do Censo Escolar (metadados para o Metadata Editor)",
+        f"Processamento do ETL do {'Censo da Educação Superior' if superior else 'Censo Escolar'} "
+        "(metadados para o Metadata Editor)",
         f"Edição: {ano or 'não determinada'}",
         f"Tabelas: {', '.join(tabelas)}",
         mensagem_sucesso(r),
     ]
+    if r.resultado is not None and r.resultado.saida_completa:
+        linhas.append("Saída completa: tudo o que o dicionário traz foi gravado nos metadados")
     if r.configuracao and len(r.configuracao) > 1:
         linhas.append("Perfis aplicados: " + ", ".join(r.configuracao[1:]))
     if r.resultado:

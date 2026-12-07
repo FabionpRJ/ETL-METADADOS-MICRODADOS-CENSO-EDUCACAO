@@ -2,15 +2,19 @@
 
     python -m censo_etl reconhecer pacote.zip|pasta [--perfil perfil.toml]
     python -m censo_etl gerar [dicionario.xlsx] [pasta_saida] [pasta_questionarios] [caderno.pdf]
-                              [--ano 2026] [--tabelas ...] [--perfil perfil.toml]
+                              [--ano 2026] [--pesquisa educacao_superior] [--completo]
+                              [--tabelas ...] [--perfil perfil.toml]
     python -m censo_etl comparar dicionario_antigo.xlsx dicionario_novo.xlsx [--csv saida.csv]
     python -m censo_etl assistente pacote.zip|pasta [--saida perfil.toml]
-    python -m censo_etl configuracao [--ano 2026] [--perfil perfil.toml]
+    python -m censo_etl configuracao [--ano 2026] [--pesquisa educacao_superior] [--perfil perfil.toml]
     python -m censo_etl criar-sav-vazio [pasta_json] [pasta_saida] [--tabelas ...]
     python -m censo_etl popular-sav [pasta_csv] [pasta_sav] [--modo {1,2}] [--tabelas ...]
 
 `--perfil` aplica um perfil de edição (o arquivo que o Assistente de nova
 edição gera) por cima da configuração padrão e de `config/edicoes/<ano>.toml`.
+A pesquisa (Censo Escolar ou da Educação Superior) sai do nome e do conteúdo
+do dicionário, ou de `--pesquisa`; a da Educação Superior aplica
+`config/pesquisas/educacao_superior.toml` antes do perfil da edição.
 
 Os scripts da raiz do ETL_1.0 (gerar_json_metadata_editor.py, criar_sav_vazio.py,
 popular_sav.py) continuam aqui, com os mesmos argumentos.
@@ -23,7 +27,13 @@ import sys
 from pathlib import Path
 
 from censo_etl import configuracao
-from censo_etl.dominio.edicao import PESQUISAS, detectar_ano_censo, detectar_ano_em_cascata, detectar_pesquisa
+from censo_etl.dominio.edicao import (
+    ESCOLAR,
+    PESQUISAS,
+    detectar_ano_censo,
+    detectar_ano_em_cascata,
+    detectar_pesquisa,
+)
 from censo_etl.erros import EntradaInvalida
 from censo_etl.insumos.pacote import classificar_nomes
 from censo_etl.logs import registrar_saida
@@ -39,10 +49,24 @@ def _caderno_no_diretorio_atual() -> Path | None:
     return Path(nome) if nome else None
 
 
-def _configuracao(args: argparse.Namespace, ano: str | None) -> configuracao.Configuracao:
-    """Padrão + `config/edicoes/<ano>.toml` + os `--perfil` da linha de comando."""
+def _configuracao(args: argparse.Namespace, ano: str | None, pesquisa: str = ESCOLAR) -> configuracao.Configuracao:
+    """Padrão + perfil da pesquisa + `config/edicoes/<ano>.toml` + os `--perfil` da linha de comando."""
     perfis = [(p, Path(p)) for p in getattr(args, "perfil", None) or []]
-    return configuracao.carregar(ano=ano, perfis=perfis)
+    return configuracao.carregar(ano=ano, perfis=perfis, pesquisa=pesquisa)
+
+
+def _pesquisa_do_pacote(caminho: Path) -> str:
+    """Pesquisa de um zip ou pasta: pelos nomes e, se eles não disserem, pelo dicionário de dentro."""
+    from censo_etl.insumos.pacote import inspecionar_zip, ler_membro_zip, localizar_insumos
+    from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos
+
+    if caminho.is_dir():
+        if dicionario := localizar_insumos(caminho).dicionario:
+            return detectar_pesquisa_dos_insumos(dicionario, [caminho])
+    elif caminho.is_file() and (info := inspecionar_zip(caminho)) and info.dicionario:
+        if dados := ler_membro_zip(caminho, info.dicionario):
+            return detectar_pesquisa_dos_insumos(dados, [caminho, info.dicionario])
+    return detectar_pesquisa([caminho])
 
 
 def _gerar(args: argparse.Namespace) -> int:
@@ -56,16 +80,18 @@ def _gerar(args: argparse.Namespace) -> int:
     caderno = Path(args.caderno) if args.caderno else _caderno_no_diretorio_atual()
     pdfs = sorted(questionarios.glob("*.pdf")) if questionarios and questionarios.is_dir() else []
     ano = args.ano or detectar_ano_em_cascata(dicionario, [caderno, *pdfs])
-    cfg = _configuracao(args, ano)
+    from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos
+
+    pesquisa = args.pesquisa or detectar_pesquisa_dos_insumos(dicionario, [caderno])
+    cfg = _configuracao(args, ano, pesquisa)
     for origem in cfg.origens[1:]:
         print(f"Perfil aplicado: {origem}")
-    with configuracao.usar(cfg):
-        pesquisa = args.pesquisa or detectar_pesquisa([dicionario, caderno])
 
     resultado = gerar_metadados(
         dicionario, Path(args.pasta_saida), questionarios, caderno, ano=ano, pesquisa=pesquisa,
         tabelas_alvo=args.tabelas, gerar_html=not args.sem_html,
-        incluir_questionarios=not args.sem_questionarios_no_html, configuracao=cfg,
+        incluir_questionarios=not args.sem_questionarios_no_html,
+        saida_completa=True if args.completo else None, configuracao=cfg,
     )
     print(f"\nConcluído: {len(resultado.jsons)} JSON(s), {len(resultado.avisos)} aviso(s).")
     return 0
@@ -78,7 +104,7 @@ def _reconhecimento(args: argparse.Namespace):
     caminho = Path(args.pacote)
     # O ano (que escolhe o perfil da edição) sai só do nome, como no relatório.
     ano = detectar_ano_censo(nomes_extra=[caminho])
-    cfg = _configuracao(args, ano)
+    cfg = _configuracao(args, ano, _pesquisa_do_pacote(caminho))
     with configuracao.usar(cfg):
         if caminho.is_dir():
             return reconhecer_pasta(caminho), cfg
@@ -103,7 +129,7 @@ def _assistente(args: argparse.Namespace) -> int:
 
     caminho = Path(args.pacote)
     ano = detectar_ano_censo(nomes_extra=[caminho])
-    with configuracao.usar(_configuracao(args, ano)):
+    with configuracao.usar(_configuracao(args, ano, _pesquisa_do_pacote(caminho))):
         diagnostico = diagnosticar_pacote(caminho)
     print(diagnostico.como_texto())
     if not diagnostico.pendencias:
@@ -133,7 +159,7 @@ def _comparar(args: argparse.Namespace) -> int:
 
 def _mostrar_configuracao(args: argparse.Namespace) -> int:
     """Configuração efetiva (padrão + perfis), em TOML."""
-    cfg = _configuracao(args, args.ano)
+    cfg = _configuracao(args, args.ano, args.pesquisa or ESCOLAR)
     print("# Arquivos aplicados: " + ", ".join(cfg.origens))
     print(configuracao.para_toml(cfg.bruto))
     return 0
@@ -200,7 +226,8 @@ def _argumento_perfil(parser: argparse.ArgumentParser) -> None:
 def criar_parser() -> argparse.ArgumentParser:
     """O `argparse` com todos os subcomandos."""
     parser = argparse.ArgumentParser(prog="python -m censo_etl",
-                                     description="ETL de metadados do Censo Escolar (INEP).")
+                                     description="ETL de metadados do Censo Escolar e do Censo da "
+                                                 "Educação Superior (INEP).")
     sub = parser.add_subparsers(dest="comando", required=True)
 
     p = sub.add_parser("reconhecer", help="O que um pacote traz e o que cada arquivo e aba vira, sem processar")
@@ -215,8 +242,12 @@ def criar_parser() -> argparse.ArgumentParser:
     p.add_argument("caderno", nargs="?", help="Caderno de Conceitos PDF (padrão: o do diretório atual)")
     p.add_argument("--ano", help="Ano da edição (padrão: detectado pelos nomes dos insumos)")
     p.add_argument("--pesquisa", choices=PESQUISAS,
-                   help="Censo Escolar ou da Educação Superior; muda var_universe "
-                        "(padrão: detectado pelos nomes dos insumos)")
+                   help="Censo Escolar ou da Educação Superior; muda o registro de tabelas, os "
+                        "textos e var_universe (padrão: detectado pelo nome e pelo conteúdo do dicionário)")
+    p.add_argument("--completo", action="store_true",
+                   help="Grava tudo o que o dicionário traz (notas da Categoria, destaques da legenda, "
+                        "anos exatos, rodapé da aba). Sempre ligado na Educação Superior; no Censo "
+                        "Escolar a saída deixa de ser idêntica à do ETL_1.0")
     p.add_argument("--sem-html", action="store_true", help="Não gerar o censo.html")
     p.add_argument("--sem-questionarios-no-html", action="store_true",
                    help="Não incluir os questionários no censo.html")
@@ -238,6 +269,7 @@ def criar_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("configuracao", help="Mostra a configuração efetiva (padrão + perfis) em TOML")
     p.add_argument("--ano", help="Aplica config/edicoes/<ano>.toml, se existir")
+    p.add_argument("--pesquisa", choices=PESQUISAS, help="Aplica config/pesquisas/<pesquisa>.toml")
     _argumento_perfil(p)
     p.set_defaults(executar=_mostrar_configuracao)
 

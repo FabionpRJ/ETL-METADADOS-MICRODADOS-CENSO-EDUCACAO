@@ -2,10 +2,20 @@
 
 titulo_padrao = "Dicionário de Variáveis"
 tipos_conhecidos = ["Num", "Char", "Data"]
+# A comparação com os tipos conhecidos ignora a caixa ("num" é "Num").
 # Tipo de uma variável com a célula "Tipo" vazia.
 tipo_padrao = "Num"
 # Grafias de tipo que valem como um dos tipos conhecidos, ex. { Inteiro = "Num" }.
-sinonimos_tipo = {}
+# "Date": grafia do dicionário do Censo da Educação Superior.
+sinonimos_tipo = { Date = "Data" }
+
+# Grava nos metadados tudo o que o dicionário traz, inclusive o que o ETL_1.0
+# descartava: notas "Não aplicável" da Categoria, destaques da legenda de cores,
+# anos exatos de coleta, notas de rodapé e células fora das colunas conhecidas
+# (docs/decisoes.md D18). Desligado: a saída do Censo Escolar fica idêntica à
+# do 1.0. O perfil do Censo da Educação Superior liga. Também: --completo na
+# CLI e "Saída completa" na interface.
+saida_completa = false
 # Linhas, a partir do topo da aba, onde se procura a linha de cabeçalho.
 linhas_procura_cabecalho = 30
 # Sem estas três colunas a linha não é cabeçalho.
@@ -51,6 +61,12 @@ posicao = 5
 # Início da matriz "Coleta por ano".
 comeca_com = ["coleta"]
 posicao = 6
+
+# Colunas que só alguns dicionários têm: achadas pelo texto, sem posição de
+# reserva e sem alerta quando faltam.
+[colunas_opcionais.observacao]
+# "Observação" (dicionário do Censo da Educação Superior): vai para var_notes.
+comeca_com = ["observacao"]
 
 [notas]
 # Coluna de notas: opcional; sem ela, é a primeira depois da matriz de anos.

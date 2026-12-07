@@ -2,9 +2,12 @@
 
 Ordem de precedência (a de baixo sobrescreve a de cima):
 
-1. `config/<seção>.toml` — o padrão, igual ao comportamento do ETL_1.0;
-2. `config/edicoes/<ano>.toml` — perfil da edição, se existir para o ano detectado;
-3. perfis passados por quem chama (o arquivo enviado na interface, `--perfil` na CLI).
+1. `config/<seção>.toml` — o padrão (Censo Escolar), igual ao comportamento do ETL_1.0;
+2. `config/pesquisas/<pesquisa>.toml` — perfil da pesquisa, quando não é o Censo
+   Escolar (ex.: `educacao_superior.toml`). A seção `[tabelas]` dele SUBSTITUI o
+   registro inteiro: as tabelas de outra pesquisa não são as do Censo Escolar;
+3. `config/edicoes/<ano>.toml` — perfil da edição, se existir para o ano detectado;
+4. perfis passados por quem chama (o arquivo enviado na interface, `--perfil` na CLI).
 
 Num perfil, o nome da tabela TOML é a seção (`[identificacao]`,
 `[tabelas.escola]`, `[dicionario.colunas.categoria]`). O que vem nele
@@ -24,7 +27,14 @@ import os
 import tomllib
 from pathlib import Path
 
-from censo_etl.configuracao.modelo import ARQUIVOS, Configuracao, ConfiguracaoInvalida, montar
+from censo_etl.configuracao.modelo import (
+    ARQUIVOS,
+    ESCOLAR,
+    PESQUISAS,
+    Configuracao,
+    ConfiguracaoInvalida,
+    montar,
+)
 
 PASTA_PADRAO = Path(os.environ.get("CENSO_ETL_CONFIG", Path(__file__).resolve().parents[2] / "config"))
 CHAVE_ACRESCENTAR = "acrescentar"
@@ -111,14 +121,34 @@ def perfil_da_edicao(ano: str | None, pasta: Path = PASTA_PADRAO) -> Path | None
     return caminho if caminho.is_file() else None
 
 
+def perfil_da_pesquisa(pesquisa: str, pasta: Path = PASTA_PADRAO) -> Path | None:
+    """`config/pesquisas/<pesquisa>.toml`, se existir (o Censo Escolar é o padrão, sem perfil)."""
+    if pesquisa not in PESQUISAS:
+        raise ConfiguracaoInvalida(f"pesquisa desconhecida: {pesquisa!r} (use {', '.join(PESQUISAS)}).")
+    caminho = pasta / "pesquisas" / f"{pesquisa}.toml"
+    return caminho if pesquisa != ESCOLAR and caminho.is_file() else None
+
+
+def aplicar_perfil_da_pesquisa(bruto: dict, perfil: dict, nome: str) -> None:
+    """Como `aplicar_perfil`, mas `[tabelas]` troca o registro inteiro."""
+    perfil = dict(perfil)
+    if "tabelas" in perfil:
+        bruto["tabelas"] = copy.deepcopy(perfil.pop("tabelas"))
+    aplicar_perfil(bruto, perfil, nome)
+
+
 def carregar(
     ano: str | None = None,
     perfis: list[tuple[str, bytes | str | Path]] | None = None,
     pasta: Path = PASTA_PADRAO,
+    pesquisa: str = ESCOLAR,
 ) -> Configuracao:
-    """Configuração do padrão + perfil da edição `ano` + `perfis` [(nome, conteúdo)]."""
+    """Configuração do padrão + perfil da `pesquisa` + perfil da edição `ano` + `perfis` [(nome, conteúdo)]."""
     bruto = ler_padrao(pasta)
     origens = [str(pasta)]
+    if caminho := perfil_da_pesquisa(pesquisa, pasta):
+        aplicar_perfil_da_pesquisa(bruto, ler_toml(caminho), str(caminho))
+        origens.append(str(caminho))
     if caminho := perfil_da_edicao(ano, pasta):
         aplicar_perfil(bruto, ler_toml(caminho), str(caminho))
         origens.append(str(caminho))
@@ -127,7 +157,15 @@ def carregar(
                        else ler_toml(conteudo), nome)
         origens.append(nome)
     try:
-        return montar(bruto, tuple(origens))
+        return montar(bruto, tuple(origens), pesquisa=pesquisa, ano=ano,
+                      perfis=tuple(perfis or ()), pasta=pasta)
     except ConfiguracaoInvalida as exc:
         aplicados = ", ".join(Path(o).name for o in origens[1:])
         raise ConfiguracaoInvalida(f"{exc}" + (f" (perfis aplicados: {aplicados})" if aplicados else "")) from None
+
+
+def para_pesquisa(cfg: Configuracao, pesquisa: str) -> Configuracao:
+    """A mesma configuração (edição e perfis enviados) recarregada para `pesquisa`."""
+    if cfg.pesquisa == pesquisa:
+        return cfg
+    return carregar(ano=cfg.ano, perfis=list(cfg.perfis), pasta=cfg.pasta or PASTA_PADRAO, pesquisa=pesquisa)

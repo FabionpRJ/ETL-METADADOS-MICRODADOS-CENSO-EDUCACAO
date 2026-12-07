@@ -18,6 +18,16 @@ from censo_etl.erros import EntradaInvalida
 
 SECOES_CADERNO = ("escola", "turma", "pessoa_fisica")
 COLUNAS_DICIONARIO = ("ordem", "nome", "descricao", "tipo", "tamanho", "categoria", "anos")
+# Colunas que só alguns dicionários têm: achadas pelo texto do cabeçalho, sem
+# plano B pela posição e sem alerta quando faltam ("Observação" só existe no
+# dicionário do Censo da Educação Superior).
+COLUNAS_OPCIONAIS = ("observacao",)
+
+# Qual censo do INEP publicou os insumos. O Censo Escolar é a configuração
+# padrão (config/*.toml); outra pesquisa aplica config/pesquisas/<pesquisa>.toml.
+ESCOLAR = "escolar"
+EDUCACAO_SUPERIOR = "educacao_superior"
+PESQUISAS = (ESCOLAR, EDUCACAO_SUPERIOR)
 
 
 class ConfiguracaoInvalida(EntradaInvalida):
@@ -85,6 +95,13 @@ class LeituraDicionario:
     padroes_categoria: tuple[re.Pattern, ...]
     colunas: dict[str, RegraColuna]
     notas: RegraColuna
+    # Colunas que só alguns dicionários têm (COLUNAS_OPCIONAIS), pelo texto.
+    colunas_opcionais: dict[str, RegraColuna] = field(default_factory=dict)
+    # Grava nos metadados TUDO o que o dicionário traz, inclusive o que o
+    # ETL_1.0 descartava (notas da Categoria, destaques da legenda, notas de
+    # rodapé, células fora das colunas conhecidas). Desligado no padrão para a
+    # saída do Censo Escolar continuar idêntica à do 1.0 (docs/decisoes.md D18).
+    saida_completa: bool = False
 
 
 @dataclass(frozen=True)
@@ -125,11 +142,20 @@ class Textos:
     universo: str
     universo_sem_ano: str
     marcadores_educacao_superior: tuple[str, ...]
+    variaveis_educacao_superior: tuple[str, ...]
     universo_educacao_superior: str
     universo_educacao_superior_sem_ano: str
     coletado_um_ano: str
     coletado_intervalo: str
     descontinuada: str
+    # Saída completa (D18): anos exatos, outras marcações da matriz, destaques
+    # da legenda, notas fora das colunas e notas da tabela.
+    coletado_anos: str
+    marca_coleta: str
+    destaque: str
+    nota_fora_das_colunas: str
+    legenda: str
+    outro_titulo: str
 
 
 @dataclass(frozen=True)
@@ -144,6 +170,12 @@ class Configuracao:
     textos: Textos
     # Arquivos aplicados, na ordem (padrão primeiro, perfis depois).
     origens: tuple[str, ...] = ()
+    # Como foi carregada: permite recarregar a mesma configuração para outra
+    # pesquisa (`carga.para_pesquisa`) sem perder o perfil da edição nem os enviados.
+    pesquisa: str = ESCOLAR
+    ano: str | None = None
+    perfis: tuple = field(default=(), compare=False, repr=False)
+    pasta: object = field(default=None, compare=False, repr=False)
     # O dicionário mesclado de onde tudo saiu: base da impressão digital e do
     # comparativo com o padrão.
     bruto: dict = field(default_factory=dict, compare=False, repr=False)
@@ -313,6 +345,13 @@ def _identificacao(dados: dict) -> Identificacao:
     return resultado
 
 
+def _booleano(leitor: _Leitor, chave: str, padrao: bool) -> bool:
+    valor = leitor._bruto(chave, padrao)
+    if not isinstance(valor, bool):
+        raise leitor._erro(chave, f"esperado true ou false, veio {valor!r}.")
+    return valor
+
+
 def _regra(leitor: _Leitor, com_posicao: bool) -> RegraColuna:
     regra = RegraColuna(
         igual=frozenset(leitor.textos("igual", [])),
@@ -342,6 +381,10 @@ def _dicionario(dados: dict) -> LeituraDicionario:
         raise ConfiguracaoInvalida(f"dicionario.colunas: faltam {', '.join(faltam)}.")
     colunas = {c: _regra(colunas_brutas.secao(c), com_posicao=True) for c in COLUNAS_DICIONARIO}
     colunas_brutas.fim()
+    opcionais_brutas = _Leitor(r._bruto("colunas_opcionais", {}), "dicionario.colunas_opcionais")
+    opcionais = {c: _regra(opcionais_brutas.secao(c), com_posicao=False)
+                 for c in COLUNAS_OPCIONAIS if c in opcionais_brutas.dados}
+    opcionais_brutas.fim()
     essenciais = r.textos("essenciais")
     if invalidas := [e for e in essenciais if e not in COLUNAS_DICIONARIO]:
         raise ConfiguracaoInvalida(f"dicionario.essenciais: {invalidas} não é coluna conhecida.")
@@ -355,6 +398,8 @@ def _dicionario(dados: dict) -> LeituraDicionario:
         padroes_categoria=tuple(padroes),
         colunas=colunas,
         notas=_regra(r.secao("notas"), com_posicao=False),
+        colunas_opcionais=opcionais,
+        saida_completa=_booleano(r, "saida_completa", False),
     )
     r.fim()
     return resultado
@@ -408,7 +453,7 @@ def _formato(dados: dict) -> Formato:
 
 def _textos(dados: dict) -> Textos:
     r = _Leitor(dados, "textos")
-    listas = {"marcadores_educacao_superior"}
+    listas = {"marcadores_educacao_superior", "variaveis_educacao_superior"}
     resultado = Textos(**{campo: r.textos(campo, vazio=False) if campo in listas else r.texto(campo)
                           for campo in Textos.__dataclass_fields__})
     r.fim()
@@ -418,8 +463,10 @@ def _textos(dados: dict) -> Textos:
 ARQUIVOS = ("tabelas", "identificacao", "dicionario", "valores_especiais", "casamento", "formato", "textos")
 
 
-def montar(bruto: dict, origens: tuple[str, ...] = ()) -> Configuracao:
-    """`Configuracao` a partir do dicionário mesclado `{arquivo: conteúdo}`."""
+def montar(bruto: dict, origens: tuple[str, ...] = (), **como_carregada) -> Configuracao:
+    """`Configuracao` a partir do dicionário mesclado `{arquivo: conteúdo}`.
+
+    `como_carregada`: `pesquisa`, `ano`, `perfis` e `pasta`, guardados para recarregar."""
     if extras := sorted(set(bruto) - set(ARQUIVOS)):
         raise ConfiguracaoInvalida(f"seção(ões) desconhecida(s): {', '.join(extras)}. "
                                    f"Seções válidas: {', '.join(ARQUIVOS)}.")
@@ -435,4 +482,5 @@ def montar(bruto: dict, origens: tuple[str, ...] = ()) -> Configuracao:
         textos=_textos(bruto["textos"]),
         origens=origens,
         bruto=bruto,
+        **como_carregada,
     )

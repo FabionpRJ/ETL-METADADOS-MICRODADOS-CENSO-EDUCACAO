@@ -1,7 +1,9 @@
 # CLAUDE.md — guia para agentes de IA que mantêm o ETL_2.0
 
-Gerador de metadados do Censo Escolar (INEP) para o World Bank Metadata
-Editor. Python 3.13, Streamlit 1.58. Código, nomes, mensagens e documentação
+Gerador de metadados do Censo Escolar e do Censo da Educação Superior (INEP)
+para o World Bank Metadata Editor (a Educação Superior entra por
+`config/pesquisas/educacao_superior.toml`; ver docs/decisoes.md D18).
+Python 3.13, Streamlit 1.58. Código, nomes, mensagens e documentação
 **em português**. Leia o README e `docs/arquitetura.md` antes de mudar algo.
 
 ## Comandos

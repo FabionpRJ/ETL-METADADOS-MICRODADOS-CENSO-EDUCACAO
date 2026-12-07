@@ -17,17 +17,20 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from censo_etl.configuracao import ativa
+from censo_etl.configuracao import (  # noqa: F401 (PESQUISAS: reexportado)
+    EDUCACAO_SUPERIOR,
+    ESCOLAR,
+    PESQUISAS,
+    ativa,
+)
 from censo_etl.dominio.tabelas import por_chave
 from censo_etl.insumos.leitura_csv import primeiras_linhas
 from censo_etl.texto import sem_acento
 
 ANO_VALIDO = range(1990, 2101)
 
-# Qual censo do INEP publicou os insumos.
-ESCOLAR = "escolar"
-EDUCACAO_SUPERIOR = "educacao_superior"
-PESQUISAS = (ESCOLAR, EDUCACAO_SUPERIOR)
+# Qual censo do INEP publicou os insumos: ESCOLAR ou EDUCACAO_SUPERIOR
+# (PESQUISAS). Definidos na configuração, que aplica o perfil de cada pesquisa.
 
 
 def detectar_pesquisa(nomes) -> str:

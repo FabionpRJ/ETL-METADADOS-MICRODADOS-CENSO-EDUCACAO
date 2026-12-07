@@ -11,7 +11,18 @@ As colunas são achadas pelo TEXTO do cabeçalho (sem acento, caixa ou
 pontuação: "Tam.(1)" e "Tamanho" equivalem), não pela posição. A posição do
 layout de 2022-2025 fica como plano B, com aviso. A matriz "Coleta por ano"
 vai da coluna "Coleta por ano" até a de notas, ou até a primeira célula da
-linha de anos que não for um ano.
+linha de anos que não for um ano. Colunas que só alguns dicionários têm
+("Observação", no da Educação Superior) são opcionais: lidas se o cabeçalho
+as nomeia, sem aviso se faltam.
+
+Nada do que a aba traz é descartado: além das colunas, ficam guardados a
+legenda de cores (e quais células de cada linha ela pinta), os títulos, as
+linhas soltas (rodapé de notas) e o texto de células fora das colunas
+conhecidas. Gravá-los nos metadados é decisão da saída
+(`dicionario.saida_completa`, docs/decisoes.md D18).
+
+O leitor também diz de que pesquisa é o dicionário pelo conteúdo
+(`pesquisa_do_dicionario`), para quando o nome do arquivo não diz.
 
 Os sinônimos de cabeçalho, os padrões de categoria, os tipos e o título padrão
 vêm de config/dicionario.toml; o registro de tabelas, de config/tabelas.toml.
@@ -24,8 +35,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from censo_etl.configuracao import ativa
-from censo_etl.dominio.edicao import base_saida_de_aba
+from censo_etl.configuracao import EDUCACAO_SUPERIOR, ESCOLAR, ativa
+from censo_etl.dominio.edicao import base_saida_de_aba, detectar_pesquisa
 from censo_etl.dominio.modelos import DiagnosticoAba, TabelaDicionario, Variavel
 from censo_etl.dominio.tabelas import chaves, por_chave, primeiro_fid_novo
 from censo_etl.erros import EntradaInvalida
@@ -35,7 +46,7 @@ from censo_etl.insumos.nomes import (
     identificar_tabela,
     melhor_assinatura,
 )
-from censo_etl.texto import espacos_normalizados, normalizar
+from censo_etl.texto import espacos_normalizados, faixas_de_anos, normalizar
 
 log = logging.getLogger(__name__)
 
@@ -49,7 +60,8 @@ _NOTA_AUSENTE_RE = re.compile(r"^\s*(\(\.\)\s*\S.*)$")
 _CODIGO_OUTRO_FORMATO_RE = re.compile(r"^\s*-?\d+\s*[=:.)–—]\s*\S")
 
 __all__ = ["TabelaDicionario", "Variavel", "AbaDescoberta", "ler_dicionario", "ler_aba",
-           "abas_do_dicionario", "tabelas_do_dicionario", "tabelas_em_ordem", "parse_categoria"]
+           "abas_do_dicionario", "tabelas_do_dicionario", "tabelas_em_ordem", "parse_categoria",
+           "pesquisa_do_dicionario", "detectar_pesquisa_dos_insumos"]
 
 
 @dataclass
@@ -58,6 +70,7 @@ class _Cabecalho:
     colunas: dict[str, int]
     notas: int | None                 # coluna de notas, se o cabeçalho a nomeia
     por_posicao: list[str]            # colunas que só se acharam pela posição
+    opcionais: dict[str, int] = field(default_factory=dict)   # "observacao" → coluna
 
 
 def parse_categoria(texto) -> tuple[dict[int, str], list[str]]:
@@ -109,7 +122,9 @@ def localizar_cabecalho(linhas: list[tuple]) -> _Cabecalho | None:
         for c in por_posicao:
             colunas[c] = regras[c].posicao
         notas = next((j for j, t in enumerate(textos) if cfg.notas.casa(t)), None)
-        return _Cabecalho(i, colunas, notas, por_posicao)
+        opcionais = {c: j for c, regra in cfg.colunas_opcionais.items()
+                     if (j := next((j for j, t in enumerate(textos) if t and regra.casa(t)), None)) is not None}
+        return _Cabecalho(i, colunas, notas, por_posicao, opcionais)
     for i, linha in enumerate(linhas):
         if linha and linha[0] == "N":
             return _Cabecalho(i, {c: r.posicao for c, r in regras.items()}, None,
@@ -127,27 +142,113 @@ def _ano(valor) -> str | None:
     return None
 
 
-def _titulo(linhas: list[tuple]) -> str:
+def _titulos(linhas: list[tuple]) -> list[str]:
+    """Células acima do cabeçalho com "Dicionário de Variáveis", sem repetição, na ordem."""
     padrao = ativa().dicionario.titulo_padrao
+    titulos: list[str] = []
     for linha in linhas:
         for valor in linha or ():
-            if valor and padrao in str(valor):
-                return espacos_normalizados(valor)
-    return padrao
+            if valor and padrao in str(valor) and (t := espacos_normalizados(valor)) not in titulos:
+                titulos.append(t)
+    return titulos
 
 
 def _tipo(valor) -> str:
-    """Tipo da variável: célula vazia → tipo padrão; sinônimo configurado → tipo conhecido."""
+    """Tipo da variável: célula vazia → tipo padrão; sinônimo configurado → tipo
+    conhecido; grafia de um tipo conhecido com outra caixa ("num") → ele."""
     cfg = ativa().dicionario
     if not valor:
         return cfg.tipo_padrao
     tipo = str(valor).strip()
-    return cfg.sinonimos_tipo.get(tipo, tipo)
+    tipo = cfg.sinonimos_tipo.get(tipo, tipo)
+    if tipo in cfg.tipos_conhecidos:
+        return tipo
+    chave = tipo.casefold()
+    conhecidos = {t.casefold(): t for t in cfg.tipos_conhecidos}
+    sinonimos = {s.casefold(): t for s, t in cfg.sinonimos_tipo.items()}
+    return conhecidos.get(chave) or sinonimos.get(chave) or tipo
+
+
+# ---------------------------------------------------------------------------
+# Cores, legenda e o que fica fora das colunas
+# ---------------------------------------------------------------------------
+
+def _cor(celula) -> tuple | None:
+    """Identidade do preenchimento de uma célula, comparável com a da legenda.
+
+    O tom vai arredondado: o Excel grava 0,8 e 0,7999816… para a mesma cor."""
+    preenchimento = getattr(celula, "fill", None)
+    if preenchimento is None or not preenchimento.fill_type:
+        return None
+    cor = preenchimento.fgColor
+    valor = {"rgb": cor.rgb, "theme": cor.theme, "indexed": cor.indexed}.get(cor.type)
+    return (cor.type, valor, round(cor.tint or 0.0, 2))
+
+
+def _texto(valor) -> str:
+    return espacos_normalizados(valor) if valor is not None else ""
+
+
+def _texto_em_linhas(valor) -> str:
+    """Como `_texto`, mas mantém as quebras de linha da célula ("0. Não\n1. Sim")."""
+    return "\n".join(t for linha in str(valor).splitlines() if (t := espacos_normalizados(linha))) \
+        if valor is not None else ""
+
+
+def _legenda(celulas: list[tuple]) -> dict[tuple, str]:
+    """Legenda de cores acima do cabeçalho: célula pintada e vazia seguida, na
+    mesma linha, de um texto ("■ Variável nova"). `{cor: rótulo}`, na ordem."""
+    legenda: dict[tuple, str] = {}
+    for linha in celulas:
+        for i, celula in enumerate(linha):
+            if _texto(celula.value) or (cor := _cor(celula)) is None or cor in legenda:
+                continue
+            if rotulo := next((t for c in linha[i + 1:] if (t := _texto(c.value))), ""):
+                legenda[cor] = rotulo
+            break
+    return legenda
+
+
+def _nome_das_colunas(cab: _Cabecalho, colunas_ano: list[tuple[int, str]], coluna_notas: int) -> dict[int, str]:
+    """Coluna → o que ela é, para qualificar um destaque ("descrição", "2025")."""
+    nomes = {"ordem": "N", "nome": "nome", "descricao": "descrição", "tipo": "tipo",
+             "tamanho": "tamanho", "categoria": "categoria", "observacao": "observação"}
+    rotulos = {j: nomes.get(c, c) for c, j in cab.colunas.items() if c != "anos"}
+    rotulos.update({j: nomes.get(c, c) for c, j in cab.opcionais.items()})
+    rotulos.update({j: ano for j, ano in colunas_ano})
+    rotulos[coluna_notas] = "notas"
+    return rotulos
+
+
+def _destaques(linha: tuple, legenda: dict[tuple, str], colunas: dict[int, str], coluna_nome: int) -> list[str]:
+    """Rótulos da legenda cujas cores pintam a linha. Pintada no nome = a
+    variável toda; senão, diz onde: "(descrição)", "(em 2025)"."""
+    if not legenda:
+        return []
+    pintadas: dict[str, list[int]] = {}
+    for j, celula in enumerate(linha):
+        if (rotulo := legenda.get(_cor(celula))) is not None:
+            pintadas.setdefault(rotulo, []).append(j)
+    destaques = []
+    for rotulo, js in pintadas.items():
+        if coluna_nome in js:
+            destaques.append(rotulo)
+            continue
+        campos = [colunas[j] for j in js if j in colunas and not colunas[j].isdigit()]
+        anos = [colunas[j] for j in js if j in colunas and colunas[j].isdigit()]
+        partes = campos + ([f"em {faixas_de_anos(anos)}"] if anos else [])
+        destaques.append(f"{rotulo} ({'; '.join(partes)})" if partes else rotulo)
+    return destaques
+
+
+def _fora_das_colunas(linha: tuple, conhecidas: set[int]) -> list[str]:
+    return [t for j, valor in enumerate(linha) if j not in conhecidas and (t := _texto(valor))]
 
 
 def ler_aba(chave: str, planilha) -> TabelaDicionario:
     """Lê uma aba como `TabelaDicionario`, com alertas e diagnóstico."""
-    linhas = list(planilha.iter_rows(values_only=True))
+    celulas = [tuple(linha) for linha in planilha.iter_rows()]
+    linhas = [tuple(c.value for c in linha) for linha in celulas]
     aba = str(planilha.title)
     cab = localizar_cabecalho(linhas)
     if cab is None:
@@ -179,15 +280,26 @@ def ler_aba(chave: str, planilha) -> TabelaDicionario:
         i = col[coluna] if isinstance(coluna, str) else coluna
         return linha[i] if i < len(linha) else None
 
+    legenda = _legenda(celulas[:cab.linha])
+    nomes_colunas = _nome_das_colunas(cab, colunas_ano, coluna_notas)
+    conhecidas = {*col.values(), *cab.opcionais.values(), *(j for j, _ in colunas_ano), coluna_notas}
+    coluna_observacao = cab.opcionais.get("observacao")
+    titulos = _titulos(linhas[:cab.linha])
+    # Texto acima do cabeçalho que não é título nem legenda também é da aba.
+    notas_tabela = [t for linha in linhas[:cab.linha] for valor in linha or ()
+                    if (t := _texto(valor)) and t not in titulos and t not in legenda.values()]
+
     variaveis = []
-    for linha in linhas[cab.linha + 2:]:
-        if not linha or not isinstance(celula(linha, "ordem"), (int, float)):
-            continue
-        nome = str(celula(linha, "nome") or "").strip()
-        if not nome:
+    for linha, linha_celulas in zip(linhas[cab.linha + 2:], celulas[cab.linha + 2:], strict=True):
+        nome = str(celula(linha, "nome") or "").strip() if linha else ""
+        if not linha or not isinstance(celula(linha, "ordem"), (int, float)) or not nome:
+            # Linha que não é variável (rodapé "Notas: 1) Tamanho do campo…"): nota da aba.
+            if texto := " ".join(t for valor in linha or () if (t := _texto(valor))):
+                notas_tabela.append(texto)
             continue
         rotulos, notas_aplicabilidade = parse_categoria(celula(linha, "categoria"))
         notas = celula(linha, coluna_notas)
+        observacao = celula(linha, coluna_observacao) if coluna_observacao is not None else None
         tipo, tamanho = celula(linha, "tipo"), celula(linha, "tamanho")
         variaveis.append(Variavel(
             ordem=int(celula(linha, "ordem")),
@@ -202,16 +314,22 @@ def ler_aba(chave: str, planilha) -> TabelaDicionario:
                 for i, ano in colunas_ano
             },
             notas=(espacos_normalizados(notas) or None) if notas else None,
+            observacao=_texto_em_linhas(observacao) or None,
+            destaques=_destaques(linha_celulas, legenda, nomes_colunas, col["nome"]),
+            notas_fora_das_colunas=_fora_das_colunas(linha, conhecidas),
         ))
 
     tabela = TabelaDicionario(
         chave=chave,
-        titulo=_titulo(linhas[:cab.linha]),
+        titulo=titulos[0] if titulos else ativa().dicionario.titulo_padrao,
         variaveis=variaveis,
         ano_dicionario=colunas_ano[-1][1] if colunas_ano else None,
         aba=aba,
         alertas=alertas + verificar_plausibilidade(variaveis, diagnostico),
         diagnostico=diagnostico,
+        titulos=titulos,
+        legenda=list(legenda.values()),
+        notas_tabela=notas_tabela,
     )
     for alerta in tabela.alertas:
         log.warning('Aba "%s" do dicionário: %s.', aba.strip(), alerta)
@@ -268,6 +386,10 @@ class AbaDescoberta:
     # nome → célula do último ano da matriz ("s", "n" ou None), para conferir com os dados
     variaveis: dict[str, str | None] = field(default_factory=dict)
     base_saida: str | None = None   # nome da aba para os arquivos de saída
+    # Posição da tabela conhecida na ordem canônica da configuração que a
+    # descobriu: a ordenação (`tabelas_em_ordem`) não depende da configuração
+    # ativa na hora de ordenar (a da Educação Superior tem outra ordem).
+    posicao_canonica: int | None = None
 
 
 def nome_de_aba(aba: str) -> str:
@@ -327,7 +449,8 @@ def descobrir_abas(wb) -> list[AbaDescoberta]:
             motivo = ("nome casa com a tabela " if pelo_nome
                       else "equivale, em publicação anterior, à tabela ") + t.rotulo
             descobertas.append(AbaDescoberta(aba, chave, True, t.fid, nome_de_aba(aba), motivo, n,
-                                             ano_matriz, variaveis, base_saida_de_aba(aba)))
+                                             ano_matriz, variaveis, base_saida_de_aba(aba),
+                                             chaves().index(chave)))
             usadas[chave] = aba
             continue
 
@@ -347,8 +470,12 @@ def descobrir_abas(wb) -> list[AbaDescoberta]:
 
 def _ordem(d: AbaDescoberta) -> tuple[int, int]:
     """Conhecidas na ordem canônica; novas depois, na ordem do dicionário."""
+    if d.conhecida and d.posicao_canonica is not None:
+        return (d.posicao_canonica, 0)
     ordem = chaves()
-    return (ordem.index(d.chave), 0) if d.conhecida else (len(ordem), int(d.fid[1:]))
+    if d.conhecida and d.chave in ordem:
+        return (ordem.index(d.chave), 0)
+    return (len(ordem) + 1_000, int(d.fid[1:]))
 
 
 def ler_dicionario(fonte: Path | bytes) -> dict[str, TabelaDicionario]:
@@ -405,6 +532,39 @@ def abas_do_dicionario(fonte) -> list[AbaDescoberta] | None:
 def tabelas_em_ordem(abas: list[AbaDescoberta]) -> list[AbaDescoberta]:
     """Só as abas que são tabela, na ordem de `ler_dicionario`."""
     return sorted((d for d in abas if d.chave), key=_ordem)
+
+
+def pesquisa_do_dicionario(fonte) -> str:
+    """`EDUCACAO_SUPERIOR` se o dicionário tem uma variável de
+    `textos.variaveis_educacao_superior` (ex.: CO_IES); senão `ESCOLAR`.
+    Para quando o nome do arquivo não diz a pesquisa. Ilegível → `ESCOLAR`."""
+    import openpyxl
+
+    marcadores = set(ativa().textos.variaveis_educacao_superior)
+    if isinstance(fonte, (bytes, bytearray, memoryview)):
+        fonte = io.BytesIO(bytes(fonte))
+    try:
+        wb = openpyxl.load_workbook(fonte, read_only=True, data_only=True)
+    except Exception:
+        return ESCOLAR
+    try:
+        for ws in wb.worksheets:
+            ws.reset_dimensions()
+            for linha in ws.iter_rows(values_only=True):
+                if any(isinstance(v, str) and v.strip() in marcadores for v in linha):
+                    return EDUCACAO_SUPERIOR
+    finally:
+        wb.close()
+    return ESCOLAR
+
+
+def detectar_pesquisa_dos_insumos(dicionario, nomes=()) -> str:
+    """A pesquisa pelos nomes (do dicionário, se for caminho, e de `nomes`) e,
+    se eles não disserem que é a Educação Superior, pelo conteúdo do dicionário."""
+    candidatos = [*([dicionario] if isinstance(dicionario, (str, Path)) else []), *nomes]
+    if detectar_pesquisa(candidatos) == EDUCACAO_SUPERIOR:
+        return EDUCACAO_SUPERIOR
+    return pesquisa_do_dicionario(dicionario)
 
 
 def tabelas_do_dicionario(fonte) -> list[str]:

@@ -27,6 +27,7 @@ from censo_etl.analise.revisao import (
     para_json,
 )
 from censo_etl.analise.revisao import regerar as regerar_revisao
+from censo_etl.configuracao import usar as usar_configuracao
 from censo_etl.servico import NOME_PACOTE, aplicar_revisao, zip_de
 from interface import tema
 from interface.componentes import baixar
@@ -207,6 +208,13 @@ def tela() -> None:
         st.page_link(PAGINA_GERAR, label="Ir para Gerar metadados", icon=":material/play_circle:")
         return
     resultado = s.resultado.resultado
+    # Nomes de saída e textos regerados seguem a configuração do processamento
+    # (a da Educação Superior tem outro prefixo e outro registro de tabelas).
+    with usar_configuracao(resultado.configuracao_usada):
+        _abas(s, resultado)
+
+
+def _abas(s, resultado) -> None:
     aba_qualidade, aba_variaveis, aba_html = st.tabs(["Qualidade por tabela", "Variáveis e revisão", "censo.html"])
     with aba_qualidade:
         st.caption(f"Edição {s.ano or 'não determinada'} · {s.resultado.n_json} JSON(s). Percentuais sobre "

@@ -18,8 +18,9 @@ import io
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from censo_etl import configuracao
 from censo_etl.dominio.modelos import TabelaDicionario, Variavel
-from censo_etl.leitores.dicionario import ler_dicionario
+from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos, ler_dicionario
 
 LIMIAR_RENOMEADA = 0.5
 
@@ -141,6 +142,8 @@ def _alteracoes(antiga: Variavel, nova: Variavel) -> list[str]:
         mudou.append(f"tamanho {antiga.tamanho} → {nova.tamanho}")
     if " ".join(antiga.descricao.split()).lower() != " ".join(nova.descricao.split()).lower():
         mudou.append("descrição")
+    if (antiga.observacao or "") != (nova.observacao or ""):
+        mudou.append("observação")
     if antiga.rotulos_valor != nova.rotulos_valor:
         a, n = set(antiga.rotulos_valor), set(nova.rotulos_valor)
         partes = []
@@ -198,5 +201,8 @@ def comparar(antigas: dict[str, TabelaDicionario], novas: dict[str, TabelaDicion
 
 
 def comparar_dicionarios(antigo: Path | bytes, novo: Path | bytes) -> ComparacaoEdicoes:
-    """Lê os dois dicionários (caminho ou bytes) e compara."""
-    return comparar(ler_dicionario(antigo), ler_dicionario(novo))
+    """Lê os dois dicionários (caminho ou bytes) e compara, com o registro de
+    tabelas da pesquisa do dicionário novo (Censo Escolar ou Educação Superior)."""
+    cfg = configuracao.para_pesquisa(configuracao.ativa(), detectar_pesquisa_dos_insumos(novo))
+    with configuracao.usar(cfg):
+        return comparar(ler_dicionario(antigo), ler_dicionario(novo))

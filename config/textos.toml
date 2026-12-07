@@ -13,6 +13,9 @@ universo_sem_ano = "Escola de Educação Básica declarada no Censo Escolar"
 # "_" e "-" lidos como espaço. Os dados são declarados por todas as instituições
 # de educação superior, públicas e privadas (docs/decisoes.md D5).
 marcadores_educacao_superior = ["educacao superior", "censup"]
+# Se o nome não diz, o conteúdo decide: um dicionário com alguma destas
+# variáveis é do Censo da Educação Superior.
+variaveis_educacao_superior = ["CO_IES"]
 universo_educacao_superior = "Instituição de Educação Superior (IES), pública ou privada, declarada em {ano}"
 universo_educacao_superior_sem_ano = "Instituição de Educação Superior (IES), pública ou privada, declarada no Censo da Educação Superior"
 
@@ -21,3 +24,17 @@ coletado_um_ano = "Coletado em {ano}"
 coletado_intervalo = "Coletado em: {inicio}–{fim}"
 # var_notes: "n" na coluna do ano do dicionário (docs/decisoes.md D4).
 descontinuada = "Variável descontinuada no ano de {ano}."
+
+# Saída completa (dicionario.saida_completa; sempre ligada no Censo da Educação
+# Superior — docs/decisoes.md D18). Nada disto aparece com ela desligada.
+# var_notes: os anos "s" exatos, com as lacunas ("2009–2012, 2015–2025").
+coletado_anos = "Coletado em: {anos}"
+# var_notes: marcação da matriz que não é "s" nem "n" (ex.: "-").
+marca_coleta = 'Marcação "{valor}" na matriz "Coleta por ano" em: {anos}'
+# var_notes: célula da linha pintada com uma cor da legenda da aba.
+destaque = "Destaque no dicionário: {destaque}."
+# var_notes: texto numa célula da linha fora das colunas conhecidas.
+nota_fora_das_colunas = "{texto}"
+# datafile.notes: a legenda de cores da aba e os títulos além do primeiro.
+legenda = "Legenda de destaques do dicionário: {itens}."
+outro_titulo = "Título também presente na aba: {titulo}"

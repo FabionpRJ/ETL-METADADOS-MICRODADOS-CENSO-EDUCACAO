@@ -10,13 +10,15 @@ como um **perfil de edição** muda só o que precisa.
 
 ## Ordem de precedência
 
-1. `config/<seção>.toml` — o padrão.
-2. `config/edicoes/<ano>.toml` — se existir para o ano detectado da edição.
-3. Perfis enviados: o `.toml` enviado na interface (ou gerado pelo Assistente)
+1. `config/<seção>.toml` — o padrão (Censo Escolar).
+2. `config/pesquisas/<pesquisa>.toml` — o perfil da pesquisa, quando não é o
+   Censo Escolar (hoje, `educacao_superior.toml`; ver abaixo).
+3. `config/edicoes/<ano>.toml` — se existir para o ano detectado da edição.
+4. Perfis enviados: o `.toml` enviado na interface (ou gerado pelo Assistente)
    e cada `--perfil` da linha de comando, na ordem.
 
 O de baixo vence. Para ver o resultado da mescla:
-`python -m censo_etl configuracao --ano 2026 [--perfil x.toml]`.
+`python -m censo_etl configuracao --ano 2026 [--pesquisa educacao_superior] [--perfil x.toml]`.
 
 ## Formato de um perfil
 
@@ -98,12 +100,14 @@ reduzidos, sem as `tokens_ruido`. `"Tabela_Gestor_Escolar_2025"` vira
 | `titulo_padrao` | "Dicionário de Variáveis" | título da aba quando não há outro |
 | `tipos_conhecidos` | Num, Char, Data | fora deles, alerta |
 | `tipo_padrao` | Num | célula "Tipo" vazia |
-| `sinonimos_tipo` | `{}` | ex. `{ Inteiro = "Num" }` |
+| `sinonimos_tipo` | `{ Date = "Data" }` | ex. `{ Inteiro = "Num" }`; a comparação com `tipos_conhecidos` também ignora a caixa (`num` é `Num`) |
+| `saida_completa` | `false` | grava nos metadados tudo o que o dicionário traz (D18; especificacao.md §7.1). `false` mantém a saída idêntica ao 1.0; o perfil da Educação Superior liga |
 | `linhas_procura_cabecalho` | 30 | onde procurar a linha de cabeçalho |
 | `essenciais` | ordem, nome, descricao | sem elas, a linha não é cabeçalho |
 | `padroes_categoria` | `'^\s*(-?\d+)\s*-\s*(\S.*)$'` (`1 - Federal`, Censo Escolar) e `'^\s*(-?\d+)\s*\.\s+(\S.*)$'` (`1. Sim`, Censo da Educação Superior) | linhas de categoria (código, rótulo); a 1ª que casar vale |
 | `colunas.<coluna>` | `igual` / `comeca_com` / `posicao` | como reconhecer `ordem`, `nome`, `descricao`, `tipo`, `tamanho`, `categoria`, `anos` pelo texto normalizado do cabeçalho; `posicao` é o plano B |
 | `notas.comeca_com` | `nota` | coluna de notas (opcional) |
+| `colunas_opcionais.observacao` | `comeca_com = ["observacao"]` | colunas que só alguns dicionários têm, só pelo texto (sem `posicao`, sem alerta quando faltam). Hoje, "Observação" (Educação Superior), gravada em `var_notes` |
 
 O texto normalizado do cabeçalho não tem acento nem pontuação e está em
 minúsculas: "Tam.(1)" vira `tam 1`; "Valores possíveis" vira
@@ -152,11 +156,37 @@ impressão da configuração entra na impressão digital).
 | `universo` | `Escola de Educação Básica declarada em {ano}` |
 | `universo_sem_ano` | `Escola de Educação Básica declarada no Censo Escolar` |
 | `marcadores_educacao_superior` | `["educacao superior", "censup"]` — no nome do dicionário ou do zip, indicam o Censo da Educação Superior |
+| `variaveis_educacao_superior` | `["CO_IES"]` — se o nome não diz, um dicionário com uma destas variáveis é do Censo da Educação Superior |
 | `universo_educacao_superior` | `Instituição de Educação Superior (IES), pública ou privada, declarada em {ano}` |
 | `universo_educacao_superior_sem_ano` | `Instituição de Educação Superior (IES), pública ou privada, declarada no Censo da Educação Superior` |
 | `coletado_um_ano` | `Coletado em {ano}` |
 | `coletado_intervalo` | `Coletado em: {inicio}–{fim}` |
 | `descontinuada` | `Variável descontinuada no ano de {ano}.` |
+| `coletado_anos` | `Coletado em: {anos}` — saída completa: os anos exatos, com as lacunas |
+| `marca_coleta` | `Marcação "{valor}" na matriz "Coleta por ano" em: {anos}` — saída completa |
+| `destaque` | `Destaque no dicionário: {destaque}.` — saída completa |
+| `nota_fora_das_colunas` | `{texto}` — saída completa |
+| `legenda` | `Legenda de destaques do dicionário: {itens}.` — saída completa, em `datafile.notes` |
+| `outro_titulo` | `Título também presente na aba: {titulo}` — saída completa, em `datafile.notes` |
+
+## `pesquisas/educacao_superior.toml`
+
+O perfil do Censo da Educação Superior ([decisoes.md](decisoes.md) D18),
+aplicado logo depois do padrão quando a pesquisa é a Educação Superior —
+pelo nome do dicionário ou do zip, pelo conteúdo do dicionário ou por
+`--pesquisa educacao_superior`. Tem o formato de um perfil, com uma
+diferença: a seção `[tabelas]` **substitui o registro inteiro** (num perfil de
+edição, ela se mescla), porque as tabelas da Educação Superior não são as do
+Censo Escolar.
+
+| Seção | Valor |
+|---|---|
+| `[tabelas.*]` | `ies` F1, `local_oferta` F2, `biblioteca` F3, `laboratorio` F4, `curso` F5, `docente` F6, `aluno` F7; sem questionário e sem seção do Caderno |
+| `[textos] prefixo_edicao` | `ces` |
+| `[dicionario] saida_completa` | `true` |
+| `[acrescentar.identificacao] tokens_ruido` | `superior`, `sup`, `ed`, `censup`, `cadastro` |
+
+Os perfis de edição e os enviados vêm por cima dele, como no Censo Escolar.
 
 ## `interface.toml`
 

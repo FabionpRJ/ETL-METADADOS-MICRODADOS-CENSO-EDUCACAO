@@ -227,3 +227,32 @@ def test_comparar_edicoes(dicionario_minimo, tmp_path):
     assert not at.exception
     metricas = {m.label: m.value for m in at.metric}
     assert metricas["Variável nova"] == "1" and metricas["Variável removida"] == "0"
+
+
+def test_educacao_superior_processa_e_revisa_com_a_configuracao_dela(tmp_path):
+    """A lista de tabelas, o processamento e a revisão seguem a configuração da
+    Educação Superior (a ordenação das abas fora dela levantava ValueError)."""
+    from test_educacao_superior import _planilha_superior
+
+    dicionario = _planilha_superior(tmp_path / "dicionario_2025.xlsx")   # reconhecido pelo conteúdo
+    at = _app()
+    _so_dicionario(at, dicionario)
+    assert not at.exception
+    assert at.multiselect[0].options == ["Tabela de Curso (F5)", "Tabela de Docente (F6)"]
+    completa = _widget(at.checkbox, "Saída completa")
+    assert completa.value and completa.disabled
+    _widget(at.button, "Processar").click().run()
+    assert not at.exception
+    s = at.session_state["etl"]
+    esperados = ["ces2025_censo.html", "ces2025_relatorio_casamento.csv",
+                 "json/ces2025_microdados_tabela_de_curso_import_metadata_editor.json",
+                 "json/ces2025_microdados_tabela_de_docente_import_metadata_editor.json"]
+    assert sorted(zipfile.ZipFile(io.BytesIO(s.resultado.zip_bytes)).namelist()) == esperados
+    assert "Censo da Educação Superior" in _widget(at.expander, "Copiar resumo").code[0].value
+    s.rejeicoes.add(Rejeicao("curso", "IN_INTEGRAL", CONCEITO))
+    at.switch_page(EXPLORAR).run()
+    assert not at.exception
+    _widget(at.button, "Aplicar revisão").click().run()
+    assert not at.exception
+    s = at.session_state["etl"]
+    assert sorted(zipfile.ZipFile(io.BytesIO(s.resultado.zip_bytes)).namelist()) == esperados

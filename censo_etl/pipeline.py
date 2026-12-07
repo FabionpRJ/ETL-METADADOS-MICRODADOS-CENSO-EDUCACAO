@@ -9,11 +9,16 @@ o que foi fornecido. O progresso vai para o logger `censo_etl` e, se dado,
 para o callback `progresso(fração, mensagem)`; os avisos também são
 devolvidos em `ResultadoExecucao.avisos`.
 
+A pesquisa — Censo Escolar ou da Educação Superior — é deduzida do nome e do
+conteúdo do dicionário quando `pesquisa` não vem, e a configuração é
+recarregada para ela se for preciso (`configuracao.para_pesquisa`: o registro
+de tabelas e os textos da Educação Superior vêm de config/pesquisas/). A
+saída completa (D18) segue `dicionario.saida_completa` da configuração, salvo
+se `saida_completa` vier.
+
 O que este módulo NÃO faz: detectar o ano (quem chama aplica
-`edicao.detectar_ano_em_cascata` e passa `ano`; a pesquisa — Censo Escolar
-ou da Educação Superior — é deduzida do nome do dicionário quando `pesquisa`
-não vem), escolher a configuração
-(quem chama passa `configuracao`, senão vale a ativa) nem empacotar o zip
+`edicao.detectar_ano_em_cascata` e passa `ano`), escolher os perfis (quem
+chama passa `configuracao`, senão vale a ativa) nem empacotar o zip
 (`servico.empacotar`).
 """
 from __future__ import annotations
@@ -29,7 +34,6 @@ from censo_etl.configuracao import Configuracao
 from censo_etl.dominio.edicao import (
     EDUCACAO_SUPERIOR,
     PESQUISAS,
-    detectar_pesquisa,
     nome_censo_html,
     prefixo_edicao,
 )
@@ -44,7 +48,7 @@ from censo_etl.enriquecimento.casamento import (
 from censo_etl.enriquecimento.valores_especiais import IMPUTACAO, parece_sentinela, separar_codigos_especiais
 from censo_etl.erros import EntradaInvalida, ProcessamentoCancelado
 from censo_etl.insumos.pacote import localizar_questionarios
-from censo_etl.leitores.dicionario import ler_dicionario
+from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos, ler_dicionario
 from censo_etl.leitores.pdf.caderno_conceitos import extrair_conceitos
 from censo_etl.leitores.pdf.caderno_quadros import extrair_quadros
 from censo_etl.leitores.pdf.caderno_secoes import extrair_secoes
@@ -88,12 +92,16 @@ class ResultadoExecucao:
     """O que `gerar_metadados` devolve: caminhos gravados, tabelas e avisos."""
     ano: str | None
     pesquisa: str = "escolar"                 # edicao.ESCOLAR ou edicao.EDUCACAO_SUPERIOR
+    saida_completa: bool = False              # D18: tudo o que o dicionário traz foi gravado
     jsons: list[Path] = field(default_factory=list)
     censo_html: Path | None = None
     relatorio: Path | None = None
     tabelas: list[ResultadoTabela] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
     configuracao: tuple[str, ...] = ()        # arquivos de configuração aplicados
+    # A configuração usada (com a pesquisa): regerar em memória depois de uma
+    # revisão precisa dela, ou os nomes e textos sairiam os da configuração ativa.
+    configuracao_usada: Configuracao | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -114,30 +122,33 @@ def gerar_metadados(
     tabelas_alvo: list[str] | None = None,
     gerar_html: bool = True,
     incluir_questionarios: bool = True,
+    saida_completa: bool | None = None,
     configuracao: Configuracao | None = None,
     progresso: Progresso | None = None,
     cancelar: Cancelar | None = None,
 ) -> ResultadoExecucao:
     """Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
 
-    `pesquisa` (`edicao.PESQUISAS`; None = deduzida do nome do dicionário)
-    decide o texto de var_universe.
+    `pesquisa` (`edicao.PESQUISAS`; None = deduzida do nome e do conteúdo do
+    dicionário) decide o registro de tabelas, os textos e var_universe.
 
-    `configuracao` (padrão: a ativa) vale durante toda a execução. `cancelar()`
-    é consultado entre as etapas; se devolver True, levanta
-    `ProcessamentoCancelado`.
+    `saida_completa` (None = `dicionario.saida_completa` da configuração, que
+    o perfil da Educação Superior liga) grava tudo o que o dicionário traz (D18).
+
+    `configuracao` (padrão: a ativa), ajustada à pesquisa, vale durante toda a
+    execução. `cancelar()` é consultado entre as etapas; se devolver True,
+    levanta `ProcessamentoCancelado`.
     """
     etapas = _Etapas(progresso, cancelar)
-    with configuracao_ativa(configuracao) as cfg, _coletar_avisos() as avisos:
-        if pesquisa is None:
-            pesquisa = detectar_pesquisa([caminho_dicionario])
-        elif pesquisa not in PESQUISAS:
-            raise EntradaInvalida(f"Pesquisa desconhecida: {pesquisa!r} (use {', '.join(PESQUISAS)}).")
+    cfg = _configuracao_da_pesquisa(configuracao, caminho_dicionario, pesquisa)
+    with configuracao_ativa(cfg), _coletar_avisos() as avisos:
+        completa = cfg.dicionario.saida_completa if saida_completa is None else saida_completa
         resultado = _executar(caminho_dicionario, pasta_saida, pasta_questionarios,
-                              caminho_caderno, ano, pesquisa, tabelas_alvo, gerar_html,
+                              caminho_caderno, ano, cfg.pesquisa, completa, tabelas_alvo, gerar_html,
                               incluir_questionarios, cfg, etapas)
     resultado.avisos = avisos
     resultado.configuracao = cfg.origens
+    resultado.configuracao_usada = cfg
     etapas.avancar(1.0, "Concluído")
     return resultado
 
@@ -145,6 +156,18 @@ def gerar_metadados(
 def configuracao_ativa(cfg: Configuracao | None):
     """Contexto que ativa `cfg` (ou não muda nada, se None)."""
     return configuracao.usar(cfg)
+
+
+def _configuracao_da_pesquisa(cfg: Configuracao | None, caminho_dicionario: Path,
+                              pesquisa: str | None) -> Configuracao:
+    """`cfg` (ou a ativa) recarregada para a pesquisa pedida ou deduzida do dicionário."""
+    base = cfg or configuracao.ativa()
+    if pesquisa is None:
+        with configuracao.usar(base):
+            pesquisa = detectar_pesquisa_dos_insumos(caminho_dicionario)
+    elif pesquisa not in PESQUISAS:
+        raise EntradaInvalida(f"Pesquisa desconhecida: {pesquisa!r} (use {', '.join(PESQUISAS)}).")
+    return configuracao.para_pesquisa(base, pesquisa)
 
 
 class _Etapas:
@@ -167,6 +190,7 @@ def _executar(
     caminho_caderno: Path | None,
     ano: str | None,
     pesquisa: str,
+    saida_completa: bool,
     tabelas_alvo: list[str] | None,
     gerar_html: bool,
     incluir_questionarios: bool,
@@ -180,10 +204,14 @@ def _executar(
     todas, alvo = _ler_e_recortar(caminho_dicionario, tabelas_alvo)
     for tabela in todas.values():
         tabela.pesquisa = pesquisa
+        tabela.saida_completa = saida_completa
     if pesquisa == EDUCACAO_SUPERIOR:
         log.info("  Pesquisa: Censo da Educação Superior (var_universe: instituições de educação superior).")
+    if saida_completa:
+        log.info("  Saída completa: tudo o que o dicionário traz vai para os metadados (notas da "
+                 "Categoria, destaques da legenda, anos exatos, rodapé da aba).")
     pasta_saida.mkdir(parents=True, exist_ok=True)
-    resultado = ResultadoExecucao(ano=ano, pesquisa=pesquisa)
+    resultado = ResultadoExecucao(ano=ano, pesquisa=pesquisa, saida_completa=saida_completa)
 
     etapas.avancar(_FRACAO_DICIONARIO, "Lendo o Caderno de Conceitos")
     leitor = LeitorQuestionarios()
@@ -192,7 +220,7 @@ def _executar(
 
     etapas.avancar(_FRACAO_CADERNO, "Lendo os questionários e gerando o censo.html")
     resultado.censo_html = _censo_html(pasta_saida, ano, todas, caderno, pdfs_por_tabela, leitor,
-                                       gerar_html, incluir_questionarios)
+                                       gerar_html, incluir_questionarios, pesquisa)
     conceitos, pontos_conceito = _casar_conceitos(todas, caderno)
 
     linhas_relatorio: list[LinhaRelatorio] = []
@@ -229,7 +257,7 @@ def _registrar_inicio(caminho_dicionario: Path, ano: str | None) -> None:
 
 def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: _FontesCaderno,
                 pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios,
-                gerar_html: bool, incluir_questionarios: bool) -> Path | None:
+                gerar_html: bool, incluir_questionarios: bool, pesquisa: str) -> Path | None:
     """Questionários estruturados (lidos mesmo sem HTML: aquecem o leitor) e o censo.html."""
     questionarios_html = _questionarios_html(pdfs_por_tabela, leitor) if incluir_questionarios else []
     if not incluir_questionarios:
@@ -238,7 +266,7 @@ def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: _Fonte
         log.info("  Geração de censo.html desativada pelo usuário.")
         return None
     return _gravar_censo_html(pasta_saida / nome_censo_html(ano), caderno, questionarios_html,
-                              montar_dicionario(todas))
+                              montar_dicionario(todas), pesquisa)
 
 
 def _casar_conceitos(todas: dict, caderno: _FontesCaderno) -> tuple[dict, dict[str, dict[str, float]]]:
@@ -354,13 +382,14 @@ def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQu
 
 
 def _gravar_censo_html(destino: Path, caderno: _FontesCaderno,
-                       questionarios: list[dict], dicionario: list[dict]) -> Path | None:
+                       questionarios: list[dict], dicionario: list[dict], pesquisa: str) -> Path | None:
     if not (caderno.conceitos or caderno.quadros or questionarios or dicionario):
         log.warning("Nenhuma fonte disponível; censo.html não será gerado.")
         return None
     log.info("Gerando censo.html (dicionário + Caderno de Conceitos + questionários)...")
     try:
-        caminho = gerar_censo_html(destino, caderno.conceitos, caderno.quadros, questionarios, dicionario)
+        caminho = gerar_censo_html(destino, caderno.conceitos, caderno.quadros, questionarios, dicionario,
+                                   pesquisa)
     except Exception as exc:
         log.warning("Não foi possível gerar censo.html: %s", exc)
         return None

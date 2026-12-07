@@ -70,6 +70,8 @@ class Sessao:
     tabelas: list[str] | None = None
     gerar_html: bool = True
     incluir_questionarios: bool = True
+    # Grava tudo o que o dicionário traz (D18); na Educação Superior, sempre.
+    saida_completa: bool = False
     # Resultado
     resultado: ResultadoApp | None = None
     assinatura: tuple | None = None

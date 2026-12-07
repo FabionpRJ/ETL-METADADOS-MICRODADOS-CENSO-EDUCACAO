@@ -194,6 +194,56 @@ Streamlit (≥ 1.66 trata a Starlette 1.8) exige rodar
 Community Cloud não muda) e chamar o pacote da interface de `interface/`: um
 pacote `app/` ao lado de um módulo `app.py` faria `import app` ambíguo.
 
+## D18. Dois dicionários: perfil de pesquisa e saída completa
+
+**Contexto.** O dicionário do Censo da Educação Superior tem outra estrutura:
+abas próprias (IES, Local de Oferta, Biblioteca, Laboratório, Curso, Docente,
+Aluno), a coluna **"Observação"** entre "Categoria" e "Coleta por ano", tipos
+`Date` e `num`, categorias `1. Rótulo` com `(.) Não aplicável` e uma legenda
+de cores com "Tratamento de Privacidade". Lido como Censo Escolar, a aba
+`Tabela_de_Docente` herdava o Docente **F3** (questionário Profissional
+Escolar), as outras viravam tabelas novas F7–F12, a saída saía `ceb…`, a
+Observação era descartada e os tipos geravam alerta. E, nos **dois**
+dicionários, o 1.0 deixava de fora dos metadados: as notas "Não aplicável" da
+Categoria (só iam ao `censo.html`), as cores da legenda (variável nova,
+alteração, descontinuidade), as lacunas nos anos de coleta ("2009–2025"
+escondia anos com "n"), as marcações da matriz que não são `s`/`n` (o `-` de
+2007 na Escola), o rodapé da aba ("Notas: 1) Tamanho do campo…"), títulos além
+do primeiro e textos em células fora das colunas (as notas da coluna O do
+Gestor).
+
+**Decisão.**
+
+1. **A pesquisa é entrada de primeira classe.** Vem do nome do dicionário ou do
+   zip (`textos.marcadores_educacao_superior`), senão do conteúdo do
+   dicionário (`textos.variaveis_educacao_superior`: `CO_IES`), senão de
+   `--pesquisa`. A Educação Superior aplica `config/pesquisas/educacao_superior.toml`
+   logo depois do padrão: a seção `[tabelas]` dele **substitui** o registro
+   (sete tabelas, F1–F7 na ordem das abas, sem questionário nem seção do
+   Caderno), o prefixo de saída passa a `ces` e a saída completa fica ligada.
+2. **Saída completa** (`dicionario.saida_completa`): `var_notes` recebe também
+   as notas da Categoria, os textos fora das colunas, os destaques da legenda
+   ("Destaque no dicionário: Variável nova."), os anos exatos de coleta e as
+   outras marcações da matriz; `datafile.notes`, os títulos extras, a legenda
+   e o rodapé da aba; o `censo.html`, o mesmo nas notas de cada variável e a
+   chave `notas` de cada tabela. Na Educação Superior, sempre. No Censo
+   Escolar, é **opcional e desligada por padrão**, para a saída continuar
+   idêntica à do 1.0 (D12): liga por perfil, `--completo` ou a caixa "Saída
+   completa do dicionário" da interface.
+3. **A Observação vai sempre para `var_notes`**, depois das notas do
+   dicionário: só o dicionário da Educação Superior a tem, então a saída do
+   Censo Escolar não muda.
+
+**Custo aceito.** O template do `censo.html` (D14) continua o do 1.0; na
+Educação Superior os textos fixos que nomeiam o Censo Escolar são trocados
+na gravação, e as notas da tabela vão no bloco de dados sem lugar próprio na
+página. As duas linhas repetidas da Biblioteca (o INEP publica
+`IN_MOBILIARIO_ADAPTADO` e `IN_ACERVO_FORMATO_ESPECIAL` duas vezes) seguem
+para o JSON como estão, com o alerta de nome repetido.
+
+**Status.** O prefixo `ces` e a redação das frases novas (`config/textos.toml`)
+merecem revisão de quem conhece o domínio.
+
 ---
 
 # Decisões pendentes do dono do projeto
@@ -208,3 +258,5 @@ O 2.0 deixou cada uma configurável, sem decidir:
 | Questionários de Aluno, Profissional, Gestor e Turma na tabela larga de 2022–2024 (§8.15 do histórico) | `questionarios` de `escola` num perfil `config/edicoes/<ano>.toml`; o Assistente oferece a opção | não ligados |
 | Logotipo na interface | `logo` em `config/interface.toml`, com arquivo fornecido e autorizado | sem logo |
 | Atualizar o Streamlit | `requirements.txt` + `scripts/verificar_navegador.py` | 1.58 |
+| Prefixo de saída da Educação Superior (D18) | `textos.prefixo_edicao` em `config/pesquisas/educacao_superior.toml` | `ces` |
+| Saída completa por padrão também no Censo Escolar (D18) | `dicionario.saida_completa` em `config/dicionario.toml` (quebra a paridade com o 1.0) | desligada |

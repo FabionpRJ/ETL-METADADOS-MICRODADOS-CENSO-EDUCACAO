@@ -21,6 +21,11 @@ perfil de edição .toml (opc.)   ─┘          ceb2025_relatorio_casamento.cs
   do insumo. O ano vem do nome do dicionário; sem ano, sai `ceb_…` com aviso.
 - **Revise antes de publicar**: boa parte dos metadados semânticos vem de
   casamento por similaridade. A tela **Explorar resultado** foi feita para isso.
+- **Censo da Educação Superior também.** O dicionário da Educação Superior é
+  reconhecido pelo nome ou pelo conteúdo e sai com as próprias tabelas (F1–F7,
+  prefixo `ces`) e **tudo** o que ele traz, inclusive a coluna "Observação".
+  No Censo Escolar, a mesma **saída completa** é opcional (`--completo`), para
+  a saída padrão continuar a do 1.0. Ver [docs/decisoes.md](docs/decisoes.md) D18.
 
 ## O que há de novo em relação ao 1.0
 

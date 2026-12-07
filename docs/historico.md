@@ -902,3 +902,43 @@ tocar no `venv/` do projeto. Os testes de interface usaram
 
 ---
 
+## 11. Censo da Educação Superior e saída completa (2026-12)
+
+**Motivação.** O ETL precisava processar também o dicionário do Censo da
+Educação Superior sem perder nada do que ele traz. Lido como Censo Escolar,
+a aba `Tabela_de_Docente` virava o Docente F3 (questionário Profissional
+Escolar), as outras seis viravam tabelas novas F7–F12, a coluna "Observação"
+era descartada e `Date`/`num` geravam alerta. A comparação dos dois
+dicionários mostrou também o que o ETL descartava nos dois: notas "Não
+aplicável" da Categoria, cores da legenda, lacunas nos anos de coleta, o `-`
+da matriz, o rodapé da aba e as notas da coluna O do Gestor.
+
+**O que entrou** ([decisoes.md](decisoes.md) D18):
+
+- `config/pesquisas/educacao_superior.toml`, aplicado depois do padrão quando
+  a pesquisa é a Educação Superior; o `[tabelas]` dele substitui o registro
+  (F1–F7). A pesquisa vem do nome, do conteúdo do dicionário (`CO_IES`) ou de
+  `--pesquisa`; a configuração guarda a pesquisa, o ano e os perfis para ser
+  recarregada (`configuracao.para_pesquisa`).
+- Leitor: coluna opcional "Observação", tipo `Date` e caixa ignorada, legenda
+  de cores e destaques por linha, títulos, linhas soltas e células fora das
+  colunas.
+- Saída completa (`dicionario.saida_completa`, `--completo`, caixa na
+  interface): `var_notes`, `datafile.notes` e o `censo.html` recebem o resto.
+  Sempre ligada na Educação Superior.
+
+**Paridade.** Com a configuração padrão a saída do Censo Escolar continua a do
+1.0, byte a byte (`pytest -m lento`): a Observação só existe no dicionário da
+Educação Superior e o resto depende da saída completa, desligada no padrão.
+Nenhuma diferença nova em `tests/comparacao.py`.
+
+**Achados no dicionário do INEP** (ficam como estão, porque são a fonte):
+na Educação Superior, `IN_MOBILIARIO_ADAPTADO` e `IN_ACERVO_FORMATO_ESPECIAL`
+aparecem duas vezes na Biblioteca (alerta de nome repetido); no Gestor do
+Censo Escolar de 2025, seis variáveis (`TP_DEPENDENCIA`,
+`TP_CATEGORIA_ESCOLA_PRIVADA`, `TP_LOCALIZACAO`, `TP_LOCALIZACAO_DIFERENCIADA`,
+`IN_PODER_PUBLICO_PARCERIA`, `TP_PODER_PUBLICO_PARCERIA`) têm um "s" a mais na
+matriz, que cai na coluna de notas e vai para `var_notes` como no 1.0; nas
+duas últimas, a nota verdadeira foi empurrada para a coluna O, que só a saída
+completa grava.
+

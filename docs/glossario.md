@@ -34,7 +34,7 @@ exata de cada campo está em [especificacao.md](especificacao.md) §7.1.
 | `var_qstn_qstnlit` | a **pergunta literal** do formulário | questionário PDF, por similaridade |
 | `var_qstn_ivuinstr` | **orientação de preenchimento** para quem responde, e os destaques "Importante!"/"Você sabia?" | Caderno de Conceitos |
 | `var_universe` | a **população** a que a variável se refere | texto fixo: "Escola de Educação Básica declarada em {ano}"; no Censo da Educação Superior, "Instituição de Educação Superior (IES), pública ou privada, declarada em {ano}" |
-| `var_notes` | notas para quem **analisa**: notas do dicionário, anos de coleta, descontinuidade | dicionário (matriz "Coleta por ano") |
+| `var_notes` | notas para quem **analisa**: notas e observação do dicionário, anos de coleta, descontinuidade; na **saída completa**, também as notas "Não aplicável" da Categoria, os destaques da legenda de cores e os anos exatos | dicionário (colunas de notas e "Observação", matriz "Coleta por ano", cores) |
 
 ## A variável — valores
 

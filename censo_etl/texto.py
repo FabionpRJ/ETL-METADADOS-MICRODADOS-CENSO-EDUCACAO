@@ -26,6 +26,20 @@ def espacos_normalizados(texto) -> str:
     return " ".join(str(texto).split())
 
 
+def faixas_de_anos(anos) -> str:
+    """"2009, 2010, 2011, 2015" → "2009–2011, 2015" (anos de 4 dígitos, ordenados)."""
+    numeros = sorted({int(a) for a in anos})
+    faixas: list[str] = []
+    i = 0
+    while i < len(numeros):
+        j = i
+        while j + 1 < len(numeros) and numeros[j + 1] == numeros[j] + 1:
+            j += 1
+        faixas.append(str(numeros[i]) if i == j else f"{numeros[i]}–{numeros[j]}")
+        i = j + 1
+    return ", ".join(faixas)
+
+
 _CONECTIVOS = {"e", "de", "do", "da", "dos", "das", "em", "a", "o", "ou", "para", "com", "no", "na"}
 
 

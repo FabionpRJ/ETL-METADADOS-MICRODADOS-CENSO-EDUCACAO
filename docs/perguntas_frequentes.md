@@ -15,6 +15,27 @@ Ela gera um JSON normalmente, mas sem questionário nem seções do Caderno. Se
 ela é uma tabela conhecida com outro nome, diga isso no **Assistente de nova
 edição** ("É a tabela X com outro nome").
 
+### O ETL processa o dicionário do Censo da Educação Superior?
+
+Sim. A pesquisa é reconhecida pelo nome do dicionário ou do zip ("educação
+superior", "censup") ou, se o nome não diz, pelo conteúdo (a variável
+`CO_IES`); `--pesquisa educacao_superior` força na linha de comando. As sete
+abas (IES, Local de Oferta, Biblioteca, Laboratório, Curso, Docente, Aluno)
+saem como F1–F7, com prefixo `ces`, e tudo o que o dicionário traz vai para
+os metadados — a coluna "Observação" inclusive (decisão D18). Não há
+questionário nem Caderno da Educação Superior associados: `var_qstn_qstnlit`
+e `var_concept` ficam vazios.
+
+### O que é a "Saída completa do dicionário"?
+
+Grava nos metadados o que a saída padrão descarta: as notas "Não aplicável"
+da Categoria, os destaques da legenda de cores (variável nova, alteração,
+descontinuidade), os anos exatos de coleta (com as lacunas), as marcações da
+matriz que não são "s"/"n", o rodapé da aba e textos fora das colunas. Na
+Educação Superior está sempre ligada. No Censo Escolar é opcional (caixa na
+etapa 3, `--completo` na CLI ou `saida_completa = true` num perfil) porque,
+ligada, a saída deixa de ser idêntica à do ETL_1.0.
+
 ### Por que `var_concept` (ou `var_qstn_qstnlit`) veio vazio?
 
 Três causas possíveis, nesta ordem:

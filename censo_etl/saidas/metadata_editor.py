@@ -7,6 +7,13 @@ estatística em config/formato.toml.
 
 `montar_payload` / `serializar_json` não tocam em disco: a interface regera o
 JSON em memória depois de uma revisão de casamentos (`analise.revisao`).
+
+Saída completa (`TabelaDicionario.saida_completa`, docs/decisoes.md D18):
+`var_notes` recebe também as notas da Categoria, as células fora das colunas,
+os destaques da legenda, os anos exatos de coleta e as outras marcações da
+matriz; `datafile.notes`, os títulos extras, a legenda e o rodapé da aba.
+Desligada, a saída é a do ETL_1.0 (mais a coluna "Observação", que só o
+dicionário da Educação Superior tem).
 """
 from __future__ import annotations
 
@@ -22,6 +29,7 @@ from censo_etl.dominio.tabelas import por_chave
 from censo_etl.enriquecimento import formato
 from censo_etl.enriquecimento.casamento import rotulo_conceito
 from censo_etl.enriquecimento.valores_especiais import descrever_imputacao, separar_codigos_especiais
+from censo_etl.texto import faixas_de_anos
 
 _PREFIXO_RE = re.compile(r"^([A-Z]+)_")
 
@@ -48,15 +56,29 @@ def universo_publicacao(ano: str | int | None, pesquisa: str = "escolar") -> str
     return modelo.format(ano=ano) if ano else sem_ano
 
 
-def anos_coletados(var: Variavel) -> str:
-    """"Coletado em 2025" ou "Coletado em: 2019–2025" (anos marcados "s")."""
+def anos_coletados(var: Variavel, completa: bool = False) -> str:
+    """"Coletado em 2025" ou "Coletado em: 2019–2025" (anos marcados "s").
+
+    Na saída completa, os anos exatos, com as lacunas: "Coletado em: 2009–2012, 2015–2025"."""
     anos = sorted(ano for ano, valor in var.anos_coleta.items() if valor == "s")
     if not anos:
         return ""
     textos = ativa().textos
     if len(anos) == 1:
         return textos.coletado_um_ano.format(ano=anos[0])
+    if completa:
+        return textos.coletado_anos.format(anos=faixas_de_anos(anos))
     return textos.coletado_intervalo.format(inicio=anos[0], fim=anos[-1])
+
+
+def marcas_de_coleta(var: Variavel) -> list[str]:
+    """Marcações da matriz "Coleta por ano" que não são "s" nem "n" (ex.: "-"), com os anos."""
+    por_valor: dict[str, list[str]] = {}
+    for ano, valor in var.anos_coleta.items():
+        if valor and valor not in ("s", "n"):
+            por_valor.setdefault(valor, []).append(ano)
+    modelo = ativa().textos.marca_coleta
+    return [modelo.format(valor=valor, anos=faixas_de_anos(anos)) for valor, anos in por_valor.items()]
 
 
 def nota_descontinuada(var: Variavel, ano_dicionario: str | None) -> str:
@@ -120,6 +142,38 @@ def _juntar(*partes: str) -> str:
     return "\n".join(p for p in partes if p).strip()
 
 
+def notas_da_variavel(var: Variavel, ano_dicionario: str | None, completa: bool = False,
+                      *, para_html: bool = False) -> list[str]:
+    """As partes de `var_notes`, na ordem (D3): notas e observação do dicionário,
+    o que só a saída completa grava, anos de coleta e descontinuidade.
+
+    `para_html`: sem as notas da Categoria e sem os anos, que o censo.html mostra à parte."""
+    textos = ativa().textos
+    partes = [var.notas or "", var.observacao or ""]
+    if completa:
+        partes += [textos.nota_fora_das_colunas.format(texto=t) for t in var.notas_fora_das_colunas]
+        if not para_html:
+            partes += var.notas_aplicabilidade
+        partes += [textos.destaque.format(destaque=d) for d in var.destaques]
+    if not para_html:
+        partes.append(anos_coletados(var, completa))
+    if completa:
+        partes += marcas_de_coleta(var)
+    partes.append(nota_descontinuada(var, ano_dicionario))
+    return [p for p in partes if p]
+
+
+def notas_da_tabela(tabela: TabelaDicionario) -> str:
+    """`datafile.notes` da saída completa: títulos além do primeiro, legenda de
+    cores e as linhas soltas da aba (o rodapé "Notas: 1) …"), na ordem."""
+    textos = ativa().textos
+    partes = [textos.outro_titulo.format(titulo=t) for t in tabela.titulos[1:]]
+    if tabela.legenda:
+        partes.append(textos.legenda.format(itens="; ".join(tabela.legenda)))
+    partes += tabela.notas_tabela
+    return _juntar(*partes)
+
+
 def montar_variavel(
     var: Variavel,
     indice: int,
@@ -127,8 +181,9 @@ def montar_variavel(
     universo: str,
     ano_dicionario: str | None,
     extra: EnriquecimentoVariavel | None = None,
+    completa: bool = False,
 ) -> dict:
-    """Os 35 campos de uma variável, na ordem do Metadata Editor."""
+    """Os 35 campos de uma variável, na ordem do Metadata Editor. `completa`: saída completa (D18)."""
     extra = extra or EnriquecimentoVariavel()
     caderno = extra.caderno or {}
     _, especiais = separar_codigos_especiais(var.rotulos_valor)
@@ -165,9 +220,9 @@ def montar_variavel(
         "var_universe":         universo,
         "var_txt":              caderno.get("var_txt") or var.descricao,
         "var_security":         "",
-        # Para quem ANALISA: notas do dicionário, anos de coleta, descontinuidade (D3).
-        "var_notes":            _juntar(var.notas or "", anos_coletados(var),
-                                        nota_descontinuada(var, ano_dicionario)),
+        # Para quem ANALISA: notas do dicionário, anos de coleta, descontinuidade (D3);
+        # na saída completa, também o resto do que a linha do dicionário traz (D18).
+        "var_notes":            _juntar(*notas_da_variavel(var, ano_dicionario, completa)),
         "var_respunit":         "",
         "var_qstn_preqtxt":     "",
         "var_qstn_qstnlit":     extra.questao,
@@ -193,7 +248,7 @@ def montar_datafile(tabela: TabelaDicionario, ano: str | None) -> dict:
     (é por ele que o Metadata Editor os amarra); `case_count` sai 0 porque os
     microdados não são lidos (D8)."""
     fid = fid_da_tabela(tabela)
-    return {
+    datafile = {
         "file_id":    fid,
         "fid":        fid,
         "file_name":  nome_saida_sav(tabela.chave, ano, tabela.base_saida),
@@ -201,6 +256,9 @@ def montar_datafile(tabela: TabelaDicionario, ano: str | None) -> dict:
         "var_count":  len(tabela.variaveis),
         "case_count": 0,
     }
+    if tabela.saida_completa and (notas := notas_da_tabela(tabela)):
+        datafile["notes"] = notas
+    return datafile
 
 
 def montar_payload(
@@ -215,7 +273,8 @@ def montar_payload(
     return {
         "datafile": montar_datafile(tabela, ano),
         "variables": [
-            montar_variavel(v, i, fid, universo, tabela.ano_dicionario, enriquecimento.get(v.nome))
+            montar_variavel(v, i, fid, universo, tabela.ano_dicionario, enriquecimento.get(v.nome),
+                            tabela.saida_completa)
             for i, v in enumerate(tabela.variaveis, start=1)
         ],
     }

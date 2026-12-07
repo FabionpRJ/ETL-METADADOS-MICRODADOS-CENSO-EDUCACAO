@@ -27,10 +27,15 @@ from censo_etl.configuracao.carga import (  # noqa: F401
     carregar,
     ler_padrao,
     ler_toml,
+    para_pesquisa,
     perfil_da_edicao,
+    perfil_da_pesquisa,
 )
 from censo_etl.configuracao.escrita import para_toml  # noqa: F401
 from censo_etl.configuracao.modelo import (  # noqa: F401
+    EDUCACAO_SUPERIOR,
+    ESCOLAR,
+    PESQUISAS,
     Configuracao,
     ConfiguracaoInvalida,
     TabelaConhecida,
@@ -43,6 +48,12 @@ _ATIVA: ContextVar[Configuracao | None] = ContextVar("censo_etl_configuracao", d
 def padrao() -> Configuracao:
     """A configuração de `config/*.toml`, sem perfil (lida uma vez por processo)."""
     return carregar()
+
+
+@cache
+def padrao_da_pesquisa(pesquisa: str) -> Configuracao:
+    """O padrão com o perfil da `pesquisa` (o próprio padrão, para o Censo Escolar)."""
+    return padrao() if pesquisa == ESCOLAR else carregar(pesquisa=pesquisa)
 
 
 def ativa() -> Configuracao:

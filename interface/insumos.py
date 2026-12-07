@@ -12,7 +12,7 @@ from pathlib import Path
 from censo_etl import configuracao
 from censo_etl.analise.assistente import DiagnosticoEdicao, diagnosticar, diagnosticar_arquivos
 from censo_etl.analise.reconhecimento import Reconhecimento, reconhecer_nomes, reconhecer_zip
-from censo_etl.dominio.edicao import detectar_ano_em_cascata
+from censo_etl.dominio.edicao import ESCOLAR, detectar_ano_em_cascata
 from censo_etl.erros import EntradaInvalida
 from censo_etl.insumos.pacote import (
     NomesClassificados,
@@ -23,7 +23,7 @@ from censo_etl.insumos.pacote import (
     localizar_insumos,
     primeira_linha_zip,
 )
-from censo_etl.leitores.dicionario import AbaDescoberta, abas_do_dicionario
+from censo_etl.leitores.dicionario import AbaDescoberta, abas_do_dicionario, detectar_pesquisa_dos_insumos
 from interface.estado import MODO_ZIP, ArquivoEnviado, Sessao
 
 _MEMO: dict[str, object] = {}   # por processo; chaves incluem a impressão dos arquivos
@@ -87,11 +87,19 @@ def ano_previsto(entradas: Entradas) -> str | None:
     return detectar_ano_em_cascata(Path(entradas.nome_dicionario), [Path(n) for n in entradas.outros_nomes])
 
 
-def configuracao_da_sessao(s: Sessao, ano: str | None) -> configuracao.Configuracao:
-    """Padrão + `config/edicoes/<ano>.toml` + o perfil enviado (ou vindo do assistente)."""
+def pesquisa_prevista(entradas: Entradas) -> str:
+    """Censo Escolar ou da Educação Superior: pelos nomes e, se eles não disserem,
+    pelo conteúdo do dicionário (memorizado)."""
+    return memo(f"pesq:{entradas.impressao}", lambda: detectar_pesquisa_dos_insumos(
+        entradas.dicionario_bytes, [entradas.nome_dicionario, *entradas.outros_nomes]))
+
+
+def configuracao_da_sessao(s: Sessao, ano: str | None, pesquisa: str = ESCOLAR) -> configuracao.Configuracao:
+    """Padrão + perfil da `pesquisa` + `config/edicoes/<ano>.toml` + o perfil enviado (ou vindo do assistente)."""
     perfis = [(s.perfil.nome, s.perfil.dados)] if s.perfil else []
     impressao = s.perfil.impressao if s.perfil else "-"
-    return memo(f"cfg:{ano}:{impressao}", lambda: configuracao.carregar(ano=ano, perfis=perfis))
+    return memo(f"cfg:{pesquisa}:{ano}:{impressao}",
+                lambda: configuracao.carregar(ano=ano, perfis=perfis, pesquisa=pesquisa))
 
 
 def abas(entradas: Entradas, cfg: configuracao.Configuracao) -> list[AbaDescoberta]:

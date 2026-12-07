@@ -95,7 +95,7 @@ Público:
 - `parear_tabelas(antigas: dict[str, TabelaDicionario], novas: dict[str, TabelaDicionario]) -> list[tuple[TabelaDicionario | None, TabelaDicionario | None, str, float | None]]` — Pares (antiga, nova, como, similaridade), na ordem das tabelas novas.
 - `comparar_tabelas(rotulo: str, antiga: TabelaDicionario, nova: TabelaDicionario, ano_antigo: str | None, ano_novo: str | None) -> list[DiferencaVariavel]` — Diferenças entre as variáveis de uma tabela nas duas edições.
 - `comparar(antigas: dict[str, TabelaDicionario], novas: dict[str, TabelaDicionario]) -> ComparacaoEdicoes` — Compara dois dicionários já lidos (`{chave: TabelaDicionario}`).
-- `comparar_dicionarios(antigo: Path | bytes, novo: Path | bytes) -> ComparacaoEdicoes` — Lê os dois dicionários (caminho ou bytes) e compara.
+- `comparar_dicionarios(antigo: Path | bytes, novo: Path | bytes) -> ComparacaoEdicoes` — Lê os dois dicionários (caminho ou bytes) e compara, com o registro de tabelas da pesquisa do dicionário novo (Censo Escolar ou Educação Superior).
 
 ### [`censo_etl/analise/qualidade.py`](../../censo_etl/analise/qualidade.py)
 
@@ -180,15 +180,19 @@ Linha de comando.
 
     python -m censo_etl reconhecer pacote.zip|pasta [--perfil perfil.toml]
     python -m censo_etl gerar [dicionario.xlsx] [pasta_saida] [pasta_questionarios] [caderno.pdf]
-                              [--ano 2026] [--tabelas ...] [--perfil perfil.toml]
+                              [--ano 2026] [--pesquisa educacao_superior] [--completo]
+                              [--tabelas ...] [--perfil perfil.toml]
     python -m censo_etl comparar dicionario_antigo.xlsx dicionario_novo.xlsx [--csv saida.csv]
     python -m censo_etl assistente pacote.zip|pasta [--saida perfil.toml]
-    python -m censo_etl configuracao [--ano 2026] [--perfil perfil.toml]
+    python -m censo_etl configuracao [--ano 2026] [--pesquisa educacao_superior] [--perfil perfil.toml]
     python -m censo_etl criar-sav-vazio [pasta_json] [pasta_saida] [--tabelas ...]
     python -m censo_etl popular-sav [pasta_csv] [pasta_sav] [--modo {1,2}] [--tabelas ...]
 
 `--perfil` aplica um perfil de edição (o arquivo que o Assistente de nova
 edição gera) por cima da configuração padrão e de `config/edicoes/<ano>.toml`.
+A pesquisa (Censo Escolar ou da Educação Superior) sai do nome e do conteúdo
+do dicionário, ou de `--pesquisa`; a da Educação Superior aplica
+`config/pesquisas/educacao_superior.toml` antes do perfil da edição.
 
 Os scripts da raiz do ETL_1.0 (gerar_json_metadata_editor.py, criar_sav_vazio.py,
 popular_sav.py) continuam aqui, com os mesmos argumentos.
@@ -219,6 +223,7 @@ execução de script) enxerga a sua, sem estado global compartilhado.
 Público:
 
 - `padrao() -> Configuracao` — A configuração de `config/*.toml`, sem perfil (lida uma vez por processo).
+- `padrao_da_pesquisa(pesquisa: str) -> Configuracao` — O padrão com o perfil da `pesquisa` (o próprio padrão, para o Censo Escolar).
 - `ativa() -> Configuracao` — A configuração em uso neste contexto (a padrão, se ninguém fez `usar`).
 - `usar(configuracao: Configuracao | None)` — Torna `configuracao` a ativa dentro do bloco (None = não muda nada).
 - `e_padrao(configuracao: Configuracao, *secoes: str) -> bool` — As `secoes` (todas, sem argumento) são iguais às do padrão?
@@ -229,9 +234,12 @@ Leitura dos arquivos de configuração e aplicação dos perfis de edição.
 
 Ordem de precedência (a de baixo sobrescreve a de cima):
 
-1. `config/<seção>.toml` — o padrão, igual ao comportamento do ETL_1.0;
-2. `config/edicoes/<ano>.toml` — perfil da edição, se existir para o ano detectado;
-3. perfis passados por quem chama (o arquivo enviado na interface, `--perfil` na CLI).
+1. `config/<seção>.toml` — o padrão (Censo Escolar), igual ao comportamento do ETL_1.0;
+2. `config/pesquisas/<pesquisa>.toml` — perfil da pesquisa, quando não é o Censo
+   Escolar (ex.: `educacao_superior.toml`). A seção `[tabelas]` dele SUBSTITUI o
+   registro inteiro: as tabelas de outra pesquisa não são as do Censo Escolar;
+3. `config/edicoes/<ano>.toml` — perfil da edição, se existir para o ano detectado;
+4. perfis passados por quem chama (o arquivo enviado na interface, `--perfil` na CLI).
 
 Num perfil, o nome da tabela TOML é a seção (`[identificacao]`,
 `[tabelas.escola]`, `[dicionario.colunas.categoria]`). O que vem nele
@@ -250,7 +258,10 @@ Público:
 - `ler_padrao(pasta: Path=PASTA_PADRAO) -> dict` — `{seção: conteúdo}` dos arquivos padrão.
 - `aplicar_perfil(bruto: dict, perfil: dict, nome: str) -> None` — Aplica um perfil (já lido do TOML) sobre `bruto`, no lugar.
 - `perfil_da_edicao(ano: str | None, pasta: Path=PASTA_PADRAO) -> Path | None` — `config/edicoes/<ano>.toml`, se existir.
-- `carregar(ano: str | None=None, perfis: list[tuple[str, bytes | str | Path]] | None=None, pasta: Path=PASTA_PADRAO) -> Configuracao` — Configuração do padrão + perfil da edição `ano` + `perfis` [(nome, conteúdo)].
+- `perfil_da_pesquisa(pesquisa: str, pasta: Path=PASTA_PADRAO) -> Path | None` — `config/pesquisas/<pesquisa>.toml`, se existir (o Censo Escolar é o padrão, sem perfil).
+- `aplicar_perfil_da_pesquisa(bruto: dict, perfil: dict, nome: str) -> None` — Como `aplicar_perfil`, mas `[tabelas]` troca o registro inteiro.
+- `carregar(ano: str | None=None, perfis: list[tuple[str, bytes | str | Path]] | None=None, pasta: Path=PASTA_PADRAO, pesquisa: str=ESCOLAR) -> Configuracao` — Configuração do padrão + perfil da `pesquisa` + perfil da edição `ano` + `perfis` [(nome, conteúdo)].
+- `para_pesquisa(cfg: Configuracao, pesquisa: str) -> Configuracao` — A mesma configuração (edição e perfis enviados) recarregada para `pesquisa`.
 
 ### [`censo_etl/configuracao/escrita.py`](../../censo_etl/configuracao/escrita.py)
 
@@ -292,7 +303,7 @@ Público:
   - `assinaturas_com_apelidos(self) -> tuple[tuple[str, frozenset[str]], ...]` — Assinatura principal e apelidos de outras publicações, para abas e CSVs.
   - `assinaturas_questionario(self) -> tuple[tuple[str, frozenset[str]], ...]` — Pares (tabela, assinatura de PDF); uma tabela pode ter vários.
   - `impressao(self, *secoes: str) -> str` — SHA-256 (16 hex) das seções pedidas (todas, sem argumento).
-- `montar(bruto: dict, origens: tuple[str, ...]=()) -> Configuracao` — `Configuracao` a partir do dicionário mesclado `{arquivo: conteúdo}`.
+- `montar(bruto: dict, origens: tuple[str, ...]=(), **como_carregada) -> Configuracao` — `Configuracao` a partir do dicionário mesclado `{arquivo: conteúdo}`.
 
 ### [`censo_etl/dominio/__init__.py`](../../censo_etl/dominio/__init__.py)
 
@@ -554,7 +565,18 @@ As colunas são achadas pelo TEXTO do cabeçalho (sem acento, caixa ou
 pontuação: "Tam.(1)" e "Tamanho" equivalem), não pela posição. A posição do
 layout de 2022-2025 fica como plano B, com aviso. A matriz "Coleta por ano"
 vai da coluna "Coleta por ano" até a de notas, ou até a primeira célula da
-linha de anos que não for um ano.
+linha de anos que não for um ano. Colunas que só alguns dicionários têm
+("Observação", no da Educação Superior) são opcionais: lidas se o cabeçalho
+as nomeia, sem aviso se faltam.
+
+Nada do que a aba traz é descartado: além das colunas, ficam guardados a
+legenda de cores (e quais células de cada linha ela pinta), os títulos, as
+linhas soltas (rodapé de notas) e o texto de células fora das colunas
+conhecidas. Gravá-los nos metadados é decisão da saída
+(`dicionario.saida_completa`, docs/decisoes.md D18).
+
+O leitor também diz de que pesquisa é o dicionário pelo conteúdo
+(`pesquisa_do_dicionario`), para quando o nome do arquivo não diz.
 
 Os sinônimos de cabeçalho, os padrões de categoria, os tipos e o título padrão
 vêm de config/dicionario.toml; o registro de tabelas, de config/tabelas.toml.
@@ -571,6 +593,8 @@ Público:
 - `ler_dicionario(fonte: Path | bytes) -> dict[str, TabelaDicionario]` — Todas as tabelas do dicionário: as conhecidas na ordem canônica, as novas depois.
 - `abas_do_dicionario(fonte) -> list[AbaDescoberta] | None` — `descobrir_abas` sobre caminho, `bytes` ou file-like. Ilegível → None.
 - `tabelas_em_ordem(abas: list[AbaDescoberta]) -> list[AbaDescoberta]` — Só as abas que são tabela, na ordem de `ler_dicionario`.
+- `pesquisa_do_dicionario(fonte) -> str` — `EDUCACAO_SUPERIOR` se o dicionário tem uma variável de `textos.variaveis_educacao_superior` (ex.: CO_IES); senão `ESCOLAR`. Para quando o nome do arquivo não diz a pesquisa. Ilegível → `ESCOLAR`.
+- `detectar_pesquisa_dos_insumos(dicionario, nomes=()) -> str` — A pesquisa pelos nomes (do dicionário, se for caminho, e de `nomes`) e, se eles não disserem que é a Educação Superior, pelo conteúdo do dicionário.
 - `tabelas_do_dicionario(fonte) -> list[str]` — Chaves das tabelas do dicionário, na ordem de `ler_dicionario`. Ilegível → [].
 
 ### [`censo_etl/leitores/pdf/__init__.py`](../../censo_etl/leitores/pdf/__init__.py)
@@ -664,18 +688,23 @@ o que foi fornecido. O progresso vai para o logger `censo_etl` e, se dado,
 para o callback `progresso(fração, mensagem)`; os avisos também são
 devolvidos em `ResultadoExecucao.avisos`.
 
+A pesquisa — Censo Escolar ou da Educação Superior — é deduzida do nome e do
+conteúdo do dicionário quando `pesquisa` não vem, e a configuração é
+recarregada para ela se for preciso (`configuracao.para_pesquisa`: o registro
+de tabelas e os textos da Educação Superior vêm de config/pesquisas/). A
+saída completa (D18) segue `dicionario.saida_completa` da configuração, salvo
+se `saida_completa` vier.
+
 O que este módulo NÃO faz: detectar o ano (quem chama aplica
-`edicao.detectar_ano_em_cascata` e passa `ano`; a pesquisa — Censo Escolar
-ou da Educação Superior — é deduzida do nome do dicionário quando `pesquisa`
-não vem), escolher a configuração
-(quem chama passa `configuracao`, senão vale a ativa) nem empacotar o zip
+`edicao.detectar_ano_em_cascata` e passa `ano`), escolher os perfis (quem
+chama passa `configuracao`, senão vale a ativa) nem empacotar o zip
 (`servico.empacotar`).
 
 Público:
 
 - classe `ResultadoTabela` — Resumo e dados em memória de uma tabela processada.
 - classe `ResultadoExecucao` — O que `gerar_metadados` devolve: caminhos gravados, tabelas e avisos.
-- `gerar_metadados(caminho_dicionario: Path, pasta_saida: Path, pasta_questionarios: Path | None=None, caminho_caderno: Path | None=None, *, ano: str | None=None, pesquisa: str | None=None, tabelas_alvo: list[str] | None=None, gerar_html: bool=True, incluir_questionarios: bool=True, configuracao: Configuracao | None=None, progresso: Progresso | None=None, cancelar: Cancelar | None=None) -> ResultadoExecucao` — Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
+- `gerar_metadados(caminho_dicionario: Path, pasta_saida: Path, pasta_questionarios: Path | None=None, caminho_caderno: Path | None=None, *, ano: str | None=None, pesquisa: str | None=None, tabelas_alvo: list[str] | None=None, gerar_html: bool=True, incluir_questionarios: bool=True, saida_completa: bool | None=None, configuracao: Configuracao | None=None, progresso: Progresso | None=None, cancelar: Cancelar | None=None) -> ResultadoExecucao` — Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
 - `configuracao_ativa(cfg: Configuracao | None)` — Contexto que ativa `cfg` (ou não muda nada, se None).
 - `enriquecer(tabela: TabelaDicionario, questoes: list[str], caderno: dict[str, dict], conceitos: dict[str, dict]) -> tuple[dict[str, EnriquecimentoVariavel], dict[str, float]]` — Enriquecimento de cada variável e a pontuação da questão casada.
 - `linhas_do_relatorio(tabela: TabelaDicionario, enriquecimento: dict[str, EnriquecimentoVariavel], pontos_questao: dict[str, float], revisao: dict[str, str] | None=None) -> list[LinhaRelatorio]` — Uma linha por variável. `revisao` ({variável: resumo}) preenche a coluna de revisão manual, que só existe quando houve revisão.
@@ -693,11 +722,18 @@ Os dados vão como JSON no marcador `__APP_DATA__` do template, dentro de
 `conceitos`, `quadros`, `questionarios`, `dicionario`. Cada modo da página só
 aparece se a sua fonte veio preenchida.
 
+O template é o do ETL_1.0 (docs/decisoes.md D14), escrito para o Censo
+Escolar: para o Censo da Educação Superior, os textos fixos que nomeiam o
+Censo Escolar são trocados na hora de gravar (`_TEXTOS_EDUCACAO_SUPERIOR`).
+Na saída completa (D18), as notas de cada variável trazem também o que a
+linha do dicionário tem a mais, e cada tabela ganha a chave `notas` (rodapé,
+legenda, títulos extras), que vai no bloco de dados.
+
 Público:
 
 - `montar_dicionario(tabelas: dict[str, TabelaDicionario]) -> list[dict]` — Bloco `dicionario`: uma entrada por aba, com as variáveis como estão na planilha.
 - `montar_questionario(tabela: str, pdf: Path, perguntas: list[dict]) -> dict` — Título = nome do arquivo sem o ano final ("Turma 2025" → "Turma").
-- `gerar_censo_html(destino: Path, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict]) -> Path` — Grava o censo.html com os quatro blocos de dados no template.
+- `gerar_censo_html(destino: Path, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], pesquisa: str='escolar') -> Path` — Grava o censo.html com os quatro blocos de dados no template.
 
 ### [`censo_etl/saidas/metadata_editor.py`](../../censo_etl/saidas/metadata_editor.py)
 
@@ -711,15 +747,25 @@ estatística em config/formato.toml.
 `montar_payload` / `serializar_json` não tocam em disco: a interface regera o
 JSON em memória depois de uma revisão de casamentos (`analise.revisao`).
 
+Saída completa (`TabelaDicionario.saida_completa`, docs/decisoes.md D18):
+`var_notes` recebe também as notas da Categoria, as células fora das colunas,
+os destaques da legenda, os anos exatos de coleta e as outras marcações da
+matriz; `datafile.notes`, os títulos extras, a legenda e o rodapé da aba.
+Desligada, a saída é a do ETL_1.0 (mais a coluna "Observação", que só o
+dicionário da Educação Superior tem).
+
 Público:
 
 - classe `EnriquecimentoVariavel` — O que as fontes opcionais acrescentam a uma variável.
 - `universo_publicacao(ano: str | int | None, pesquisa: str='escolar') -> str` — `var_universe`: a população, igual em todas as tabelas da edição (D5).
-- `anos_coletados(var: Variavel) -> str` — "Coletado em 2025" ou "Coletado em: 2019–2025" (anos marcados "s").
+- `anos_coletados(var: Variavel, completa: bool=False) -> str` — "Coletado em 2025" ou "Coletado em: 2019–2025" (anos marcados "s").
+- `marcas_de_coleta(var: Variavel) -> list[str]` — Marcações da matriz "Coleta por ano" que não são "s" nem "n" (ex.: "-"), com os anos.
 - `nota_descontinuada(var: Variavel, ano_dicionario: str | None) -> str` — "n" na coluna do ano do dicionário = descontinuada naquele ano.
 - `opcoes_estatisticas(var: Variavel) -> dict` — `sum_stats_options`. Sem pesos: o Censo é enumeração completa (D10).
 - `formato_declarado(var: Variavel) -> dict` — `var_format` da variável: `A{n}` para texto e data, `F{w}.{d}` para número.
-- `montar_variavel(var: Variavel, indice: int, fid: str, universo: str, ano_dicionario: str | None, extra: EnriquecimentoVariavel | None=None) -> dict` — Os 35 campos de uma variável, na ordem do Metadata Editor.
+- `notas_da_variavel(var: Variavel, ano_dicionario: str | None, completa: bool=False, *, para_html: bool=False) -> list[str]` — As partes de `var_notes`, na ordem (D3): notas e observação do dicionário, o que só a saída completa grava, anos de coleta e descontinuidade.
+- `notas_da_tabela(tabela: TabelaDicionario) -> str` — `datafile.notes` da saída completa: títulos além do primeiro, legenda de cores e as linhas soltas da aba (o rodapé "Notas: 1) …"), na ordem.
+- `montar_variavel(var: Variavel, indice: int, fid: str, universo: str, ano_dicionario: str | None, extra: EnriquecimentoVariavel | None=None, completa: bool=False) -> dict` — Os 35 campos de uma variável, na ordem do Metadata Editor. `completa`: saída completa (D18).
 - `fid_da_tabela(tabela: TabelaDicionario) -> str` — O que `ler_dicionario` atribuiu; numa tabela montada à mão, o do registro.
 - `montar_datafile(tabela: TabelaDicionario, ano: str | None) -> dict` — Cabeçalho do JSON. `file_name` declara o `.sav` a que o metadado se refere (é por ele que o Metadata Editor os amarra); `case_count` sai 0 porque os microdados não são lidos (D8).
 - `montar_payload(tabela: TabelaDicionario, ano: str | None, enriquecimento: dict[str, EnriquecimentoVariavel]) -> dict` — O JSON inteiro de uma tabela (`datafile` + `variables`), em memória.
@@ -832,6 +878,7 @@ Público:
 - `sem_acento(texto: str) -> str` — Texto sem os acentos (decomposição NFD sem as marcas).
 - `normalizar(texto: str) -> str` — Sem acento, minúsculo, pontuação trocada por espaço, espaços colapsados.
 - `espacos_normalizados(texto) -> str` — Texto com espaços, tabs e quebras de linha colapsados num espaço.
+- `faixas_de_anos(anos) -> str` — "2009, 2010, 2011, 2015" → "2009–2011, 2015" (anos de 4 dígitos, ordenados).
 - `title_case(texto: str) -> str` — CAIXA ALTA → Title Case, com conectivos em minúsculas (exceto a 1ª palavra).
 
 ## Interface — `interface/`
@@ -931,7 +978,8 @@ Público:
 - classe `Entradas` — O que a sessão traz, já conferido, em qualquer dos dois modos.
 - `preparar(s: Sessao) -> Entradas | None` — Entradas da sessão; None sem dicionário. Zip ilegível ou sem dicionário → EntradaInvalida.
 - `ano_previsto(entradas: Entradas) -> str | None` — Ano pela cascata do 1.0, só pelos nomes (o processamento confirma).
-- `configuracao_da_sessao(s: Sessao, ano: str | None) -> configuracao.Configuracao` — Padrão + `config/edicoes/<ano>.toml` + o perfil enviado (ou vindo do assistente).
+- `pesquisa_prevista(entradas: Entradas) -> str` — Censo Escolar ou da Educação Superior: pelos nomes e, se eles não disserem, pelo conteúdo do dicionário (memorizado).
+- `configuracao_da_sessao(s: Sessao, ano: str | None, pesquisa: str=ESCOLAR) -> configuracao.Configuracao` — Padrão + perfil da `pesquisa` + `config/edicoes/<ano>.toml` + o perfil enviado (ou vindo do assistente).
 - `abas(entradas: Entradas, cfg: configuracao.Configuracao) -> list[AbaDescoberta]` — Abas descobertas no dicionário, com a configuração `cfg` (memorizado).
 - `reconhecimento(s: Sessao, entradas: Entradas, cfg: configuracao.Configuracao) -> Reconhecimento | None` — Relatório de reconhecimento das entradas, com a configuração `cfg` (memorizado).
 - `diagnostico(s: Sessao, entradas: Entradas, cfg: configuracao.Configuracao) -> DiagnosticoEdicao` — Pendências para uma edição nova (lê o dicionário inteiro: memorizado).

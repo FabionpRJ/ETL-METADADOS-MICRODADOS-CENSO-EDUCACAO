@@ -24,11 +24,10 @@ from censo_etl.configuracao import usar as usar_configuracao
 from censo_etl.dominio.edicao import (
     EDUCACAO_SUPERIOR,
     detectar_ano_em_cascata,
-    detectar_pesquisa,
     prefixo_edicao,
 )
 from censo_etl.erros import EntradaInvalida
-from censo_etl.leitores.dicionario import tabelas_em_ordem
+from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos, tabelas_em_ordem
 from censo_etl.logs import registrar_saida, remover_saida
 from censo_etl.servico import (
     NOME_PACOTE,
@@ -52,6 +51,7 @@ from interface.insumos import (
     configuracao_da_sessao,
     diagnostico,
     materializar,
+    pesquisa_prevista,
     preparar,
     reconhecimento,
 )
@@ -171,7 +171,8 @@ def _escolher_tabelas(s: Sessao, entradas: Entradas, cfg) -> list[str]:
     if not opcoes:
         st.error("Nenhuma aba do arquivo foi reconhecida como tabela do Censo. Confira se o `.xlsx` "
                  "enviado é mesmo o Dicionário de Variáveis do INEP (abas no padrão "
-                 "`Tabela_de_Escola`, `Tabela_de_Matrícula`, …).")
+                 "`Tabela_de_Escola`, `Tabela_de_Matrícula`, … ou, na Educação Superior, "
+                 "`Tabela_de_IES`, `Tabela_de_Curso`, …).")
         st.stop()
     # Outro dicionário pode trazer outras abas: a seleção guardada é filtrada.
     if s.tabelas is None:
@@ -192,6 +193,21 @@ def _escolher_tabelas(s: Sessao, entradas: Entradas, cfg) -> list[str]:
         help="Um JSON de importação por tabela marcada. O dicionário é lido por inteiro de "
              "qualquer forma — o recorte afeta só os JSONs gerados.")
     return s.tabelas
+
+
+def _saida_completa(s: Sessao, cfg) -> bool:
+    """Gravar tudo o que o dicionário traz (D18). Na Educação Superior é sempre;
+    no Censo Escolar, ligar faz a saída deixar de ser idêntica à do ETL_1.0."""
+    if cfg.dicionario.saida_completa:
+        st.checkbox("Saída completa do dicionário", value=True, disabled=True,
+                    help="Ligada pela configuração (sempre, no Censo da Educação Superior): tudo o que o "
+                         "dicionário traz vai para os metadados.")
+        return True
+    return ligar("saida_completa", st.checkbox, "Saída completa do dicionário",
+                 help="Grava também o que a saída padrão descarta: notas \"Não aplicável\" da Categoria, "
+                      "destaques da legenda de cores (variável nova, alteração, descontinuidade), anos "
+                      "exatos de coleta, notas de rodapé da aba e textos fora das colunas. Desligada, a "
+                      "saída é idêntica à do ETL_1.0.")
 
 
 def _opcoes(s: Sessao, entradas: Entradas) -> tuple[bool, bool]:
@@ -229,7 +245,7 @@ def _validar(s: Sessao, tabelas: list[str]) -> None:
 # ---------------------------------------------------------------------------
 
 def _processar(s: Sessao, entradas: Entradas, tabelas: list[str], gerar_html: bool, incluir: bool,
-               assinatura_atual: tuple) -> None:
+               completa: bool, assinatura_atual: tuple) -> None:
     inicio = time.monotonic()
     col_barra, col_cancelar = st.columns([4, 1])
     barra = col_barra.progress(0, text="Iniciando...")
@@ -250,9 +266,10 @@ def _processar(s: Sessao, entradas: Entradas, tabelas: list[str], gerar_html: bo
             dicionario, caderno, pasta_q, extras = materializar(s, entradas, Path(tmp) / "entrada")
             outros = [caderno, *(sorted(pasta_q.glob("*.pdf")) if pasta_q else []), *extras]
             ano = detectar_ano_em_cascata(dicionario, outros)
-            cfg = configuracao_da_sessao(s, ano)
+            pesquisa = detectar_pesquisa_dos_insumos(dicionario, extras)
+            cfg = configuracao_da_sessao(s, ano, pesquisa)
             with usar_configuracao(cfg):
-                pesquisa = detectar_pesquisa([dicionario, *extras])
+                prefixo = prefixo_edicao(ano)
             nome_pesquisa = ("Censo da Educação Superior" if pesquisa == EDUCACAO_SUPERIOR
                              else "Censo Escolar")
             janela.escrever(f"Pesquisa     : {nome_pesquisa}\n"
@@ -261,12 +278,16 @@ def _processar(s: Sessao, entradas: Entradas, tabelas: list[str], gerar_html: bo
                             f"Caderno      : {caderno.name if caderno else 'não fornecido'}\n"
                             f"Tabelas      : {', '.join(tabelas)}\n"
                             f"Edição       : {ano or 'não determinada'} "
-                            f"(saída como {prefixo_edicao(ano)}microdados_tabela_*)\n"
-                            f"Configuração : {', '.join(Path(o).name for o in cfg.origens)}")
+                            f"(saída como {prefixo}microdados_tabela_*)\n"
+                            f"Configuração : {', '.join(Path(o).name for o in cfg.origens)}\n"
+                            f"Saída        : {'completa' if completa else 'padrão (ETL_1.0)'}")
             resultado = pipeline.gerar_metadados(
                 dicionario, Path(tmp) / "saida", pasta_q, caderno, ano=ano, pesquisa=pesquisa,
                 tabelas_alvo=tabelas, gerar_html=gerar_html, incluir_questionarios=incluir,
+                saida_completa=True if completa else None,
                 configuracao=cfg, progresso=lambda f, m: avancar(0.05 + 0.9 * f, m))
+            with usar_configuracao(cfg):   # o prefixo do aviso é o da pesquisa
+                lacunas = avisos_de_lacunas(ano, caderno is not None, pasta_q is not None)
             avancar(0.97, "Empacotando os metadados...")
             arquivos = artefatos(resultado)
             zip_bytes = zip_de(arquivos)
@@ -284,7 +305,7 @@ def _processar(s: Sessao, entradas: Entradas, tabelas: list[str], gerar_html: bo
         zip_bytes=zip_bytes, n_json=len(resultado.jsons),
         tem_censo_html=resultado.censo_html is not None,
         duracao=time.monotonic() - inicio,
-        avisos=avisos_de_lacunas(ano, caderno is not None, pasta_q is not None),
+        avisos=lacunas,
         avisos_processamento=resultado.avisos,
         log="\n".join(janela.linhas),
         artefatos=arquivos, artefatos_originais=dict(arquivos), resultado=resultado,
@@ -347,7 +368,7 @@ def _entradas_e_configuracao(s: Sessao, indicador: _Indicador) -> tuple[Entradas
         indicador.mostrar(0)
         st.stop()
     try:
-        return entradas, configuracao_da_sessao(s, ano_previsto(entradas))
+        return entradas, configuracao_da_sessao(s, ano_previsto(entradas), pesquisa_prevista(entradas))
     except ConfiguracaoInvalida as exc:
         st.error(explicar_erro(exc))
         indicador.mostrar(0, {0})
@@ -387,12 +408,13 @@ def tela() -> None:
     tema.secao(3, "Escolha as tabelas e as opções")
     tabelas = _escolher_tabelas(s, entradas, cfg)
     gerar_html, incluir = _opcoes(s, entradas)
+    completa = _saida_completa(s, cfg)
     painel_cobertura(entradas.tem_caderno, entradas.tem_questionarios)
     st.caption("⏱ " + texto_estimativa(entradas.tem_caderno, entradas.tem_questionarios))
 
     # Mudar arquivo ou opção descarta o resultado anterior.
     assinatura_atual = assinatura(s.uploads, (
-        s.modo, gerar_html, incluir, s.usar_caderno, s.usar_questionarios, tuple(sorted(tabelas))))
+        s.modo, gerar_html, incluir, completa, s.usar_caderno, s.usar_questionarios, tuple(sorted(tabelas))))
     if s.resultado is not None and assinatura_atual != s.assinatura:
         s.descartar_resultado()
 
@@ -405,7 +427,7 @@ def tela() -> None:
         st.caption("Resultado já gerado abaixo — use **Processar novo arquivo** para recomeçar.")
     if st.button("Processar", type="primary", disabled=ja_processado, icon=":material/play_arrow:"):
         indicador.mostrar(3, atencao)
-        _processar(s, entradas, tabelas, gerar_html, incluir, assinatura_atual)
+        _processar(s, entradas, tabelas, gerar_html, incluir, completa, assinatura_atual)
 
     tema.secao(5, "Baixe o resultado")
     if not ja_processado:

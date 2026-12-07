@@ -21,6 +21,14 @@ class Variavel:
     notas_aplicabilidade: list[str] = field(default_factory=list)
     anos_coleta: dict[str, str | None] = field(default_factory=dict)  # "2025" → "s"/"n"
     notas: str | None = None
+    # O que só a saída completa usa (dicionario.saida_completa; D18), menos a
+    # observação, que só existe no dicionário da Educação Superior e sempre vai.
+    observacao: str | None = None           # coluna "Observação"
+    # Cores da legenda da aba que pintam a linha: "Variável nova",
+    # "Alteração de nomenclatura ou metodologia de cálculo (em 2025)"…
+    destaques: list[str] = field(default_factory=list)
+    # Texto em células da linha fora de todas as colunas conhecidas.
+    notas_fora_das_colunas: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -53,3 +61,10 @@ class TabelaDicionario:
     # Qual censo publicou o dicionário (`edicao.detectar_pesquisa`): decide o
     # texto de var_universe. Posto pelo pipeline.
     pesquisa: str = "escolar"
+    # Gravar tudo o que o dicionário traz (dicionario.saida_completa; D18).
+    # Posto pelo pipeline.
+    saida_completa: bool = False
+    # Da aba, fora das linhas de variável (só a saída completa usa):
+    titulos: list[str] = field(default_factory=list)       # todos, o 1º é `titulo`
+    legenda: list[str] = field(default_factory=list)       # rótulos da legenda de cores
+    notas_tabela: list[str] = field(default_factory=list)  # rodapé e linhas soltas, na ordem

@@ -1,0 +1,70 @@
+# Perfil do Censo da Educação Superior (docs/decisoes.md D18).
+#
+# Aplicado por cima de config/*.toml (o Censo Escolar) quando a pesquisa é a
+# Educação Superior: pelo nome do dicionário ou do zip ("educação superior",
+# "censup"), pelo conteúdo do dicionário (variável CO_IES) ou por
+# --pesquisa educacao_superior. Perfis de edição e enviados vêm depois.
+#
+# Diferente de um perfil de edição, a seção [tabelas] daqui SUBSTITUI o
+# registro inteiro: as tabelas da Educação Superior não são as do Censo
+# Escolar (a aba "Tabela_de_Docente" daqui não é o Docente F3 de lá).
+
+[textos]
+# ces2024_microdados_tabela_de_ies_import_metadata_editor.json
+prefixo_edicao = "ces"
+
+[dicionario]
+# Tudo o que o dicionário traz vai para os metadados: não há saída do ETL_1.0
+# a reproduzir para esta pesquisa.
+saida_completa = true
+
+[acrescentar.identificacao]
+# Palavras dos nomes da Educação Superior que não dizem QUAL tabela é
+# ("MICRODADOS_ED_SUP_IES", "Cadastro_Cursos", "censup2024_…").
+tokens_ruido = ["superior", "sup", "ed", "censup", "cadastro"]
+
+# Tabelas do dicionário da Educação Superior, na ordem das abas. Não há
+# questionário em PDF nem seções do Caderno de Conceitos do Censo Escolar
+# associados a elas.
+
+[tabelas.ies]
+fid = "F1"
+rotulo = "IES"
+base_saida = "tabela_ies"
+assinatura = ["ies"]
+
+[tabelas.local_oferta]
+fid = "F2"
+rotulo = "Local de Oferta"
+base_saida = "tabela_local_oferta"
+assinatura = ["local", "oferta"]
+
+[tabelas.biblioteca]
+fid = "F3"
+rotulo = "Biblioteca"
+base_saida = "tabela_biblioteca"
+assinatura = ["biblioteca"]
+
+[tabelas.laboratorio]
+fid = "F4"
+rotulo = "Laboratório"
+base_saida = "tabela_laboratorio"
+assinatura = ["laboratorio"]
+
+[tabelas.curso]
+fid = "F5"
+rotulo = "Curso"
+base_saida = "tabela_curso"
+assinatura = ["curso"]
+
+[tabelas.docente]
+fid = "F6"
+rotulo = "Docente"
+base_saida = "tabela_docente"
+assinatura = ["docente"]
+
+[tabelas.aluno]
+fid = "F7"
+rotulo = "Aluno"
+base_saida = "tabela_aluno"
+assinatura = ["aluno"]

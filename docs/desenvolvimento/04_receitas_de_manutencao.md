@@ -333,3 +333,38 @@ O roteiro de uso está em [nova_edicao.md](../nova_edicao.md). Do lado do códig
 4. Acrescente o pacote a `_PACOTES` em `tests/test_dicionario.py` e, se quiser
    paridade dele, a `PACOTES_PADRAO` em `scripts/rodar_cenarios.py`.
 5. Registre a edição em `docs/historico.md`.
+
+---
+
+## 12. Outra pesquisa do INEP, ou uma coluna nova que não pode se perder
+
+**Quando:** chega o dicionário de outra pesquisa (como o do Censo da Educação
+Superior, D18), ou o INEP acrescenta uma coluna que só alguns dicionários têm.
+
+**Arquivos:** `config/pesquisas/<pesquisa>.toml`, `censo_etl/configuracao/modelo.py`
+(`PESQUISAS`, `COLUNAS_OPCIONAIS`), `config/dicionario.toml`, `config/textos.toml`.
+
+**Passos (pesquisa nova):**
+
+1. Acrescente a constante e a tupla `PESQUISAS` em
+   `censo_etl/configuracao/modelo.py`.
+2. Crie `config/pesquisas/<pesquisa>.toml` com o registro de tabelas (a seção
+   `[tabelas]` dele substitui a do padrão inteira; ver
+   `censo_etl/configuracao/carga.py:aplicar_perfil_da_pesquisa`), o prefixo de
+   saída e `saida_completa = true` se não houver saída antiga a reproduzir.
+3. Dê um jeito de reconhecê-la: marcador no nome (como
+   `textos.marcadores_educacao_superior`) e uma variável típica no conteúdo
+   (como `textos.variaveis_educacao_superior`, lida por
+   `censo_etl/leitores/dicionario.py:pesquisa_do_dicionario`).
+
+**Passos (coluna opcional nova):** acrescente o nome a `COLUNAS_OPCIONAIS`,
+a regra em `[dicionario.colunas_opcionais.<coluna>]`, o campo em
+`censo_etl/dominio/modelos.py:Variavel` e o destino em
+`censo_etl/saidas/metadata_editor.py:notas_da_variavel`. Uma coluna que nenhuma
+regra conhece não se perde de qualquer forma: vai para
+`notas_fora_das_colunas` e, na saída completa, para `var_notes`.
+
+**Testar:** `tests/test_educacao_superior.py` monta uma aba no layout da
+Educação Superior em memória e passa pelo pipeline; copie o padrão. Rode
+`pytest -m lento`: a saída do Censo Escolar não pode mudar.
+
