@@ -21,50 +21,60 @@ saida_completa = true
 [acrescentar.identificacao]
 # Palavras dos nomes da Educação Superior que não dizem QUAL tabela é
 # ("MICRODADOS_ED_SUP_IES", "Cadastro_Cursos", "censup2024_…").
-tokens_ruido = ["superior", "sup", "ed", "censup", "cadastro"]
+tokens_ruido = ["superior", "sup", "ed", "censup", "cadastro",
+                # questionários: "ANEXO II - MÓDULO CURSO 2025" só diz "curso"
+                "anexo", "ii", "modulo"]
 
 # Tabelas do dicionário da Educação Superior, na ordem das abas. Não há
-# questionário em PDF nem seções do Caderno de Conceitos do Censo Escolar
-# associados a elas.
+# Caderno de Conceitos (secoes_caderno). Os questionários são os formulários
+# do Anexo II, lidos por leitores/pdf/ces (docs/decisoes.md D19): o MÓDULO IES
+# traz também Local de Oferta, Biblioteca e Laboratório.
 
 [tabelas.ies]
 fid = "F1"
 rotulo = "IES"
 base_saida = "tabela_ies"
 assinatura = ["ies"]
+questionarios = [["ies"]]
 
 [tabelas.local_oferta]
 fid = "F2"
 rotulo = "Local de Oferta"
 base_saida = "tabela_local_oferta"
 assinatura = ["local", "oferta"]
+questionarios = [["ies"]]
 
 [tabelas.biblioteca]
 fid = "F3"
 rotulo = "Biblioteca"
 base_saida = "tabela_biblioteca"
 assinatura = ["biblioteca"]
+questionarios = [["ies"]]
 
 [tabelas.laboratorio]
 fid = "F4"
 rotulo = "Laboratório"
 base_saida = "tabela_laboratorio"
 assinatura = ["laboratorio"]
+questionarios = [["ies"]]
 
 [tabelas.curso]
 fid = "F5"
 rotulo = "Curso"
 base_saida = "tabela_curso"
 assinatura = ["curso"]
+questionarios = [["curso"]]
 
 [tabelas.docente]
 fid = "F6"
 rotulo = "Docente"
 base_saida = "tabela_docente"
 assinatura = ["docente"]
+questionarios = [["docente"]]
 
 [tabelas.aluno]
 fid = "F7"
 rotulo = "Aluno"
 base_saida = "tabela_aluno"
 assinatura = ["aluno"]
+questionarios = [["aluno"]]

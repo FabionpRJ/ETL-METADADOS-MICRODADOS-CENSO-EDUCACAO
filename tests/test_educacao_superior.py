@@ -110,7 +110,7 @@ def test_pesquisa_pelo_conteudo_do_dicionario(tmp_path, dicionario_minimo):
     assert pesquisa_do_dicionario(superior.read_bytes()) == EDUCACAO_SUPERIOR
     assert pesquisa_do_dicionario(dicionario_minimo) == ESCOLAR
     assert pesquisa_do_dicionario(b"nao e xlsx") == ESCOLAR
-    # o nome decide antes do conteúdo
+    # sem variável marcadora no conteúdo, o nome decide (D19)
     assert detectar_pesquisa_dos_insumos(dicionario_minimo, ["microdados_censup_2024.zip"]) == EDUCACAO_SUPERIOR
     assert detectar_pesquisa_dos_insumos(dicionario_minimo) == ESCOLAR
 
@@ -123,7 +123,11 @@ def test_perfil_da_educacao_superior_troca_o_registro_de_tabelas():
     cfg = carregar(pesquisa=EDUCACAO_SUPERIOR)
     assert cfg.chaves == ("ies", "local_oferta", "biblioteca", "laboratorio", "curso", "docente", "aluno")
     assert [t.fid for t in cfg.tabelas] == [f"F{i}" for i in range(1, 8)]
-    assert all(t.questionarios == () and t.secoes_caderno == () for t in cfg.tabelas)
+    # Sem Caderno; os formulários "MÓDULO" do Anexo II (D19): o de IES serve as quatro primeiras.
+    assert all(t.secoes_caderno == () for t in cfg.tabelas)
+    assert {t.chave: [sorted(a) for a in t.questionarios] for t in cfg.tabelas} == {
+        "ies": [["ies"]], "local_oferta": [["ies"]], "biblioteca": [["ies"]], "laboratorio": [["ies"]],
+        "curso": [["curso"]], "docente": [["docente"]], "aluno": [["aluno"]]}
     assert cfg.textos.prefixo_edicao == "ces"
     assert cfg.dicionario.saida_completa is True
     assert cfg.origens[1].endswith("pesquisas/educacao_superior.toml")

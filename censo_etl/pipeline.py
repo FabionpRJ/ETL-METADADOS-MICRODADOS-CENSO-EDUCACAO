@@ -232,12 +232,13 @@ def _executar(
     tratador = tratador_para(pesquisa)   # o módulo de PDF do material
     leitor = LeitorQuestionarios(tratador.extrair_questionario)
     pdfs_por_tabela = _localizar_questionarios(pasta_questionarios, todas, alvo)
-    caderno = _ler_caderno(caminho_caderno, pasta_saida, todas, cfg, tratador)
+    caderno = (_ler_caderno(caminho_caderno, pasta_saida, todas, cfg, tratador) if tratador.tem_caderno
+               else _sem_caderno(caminho_caderno, tratador))
 
     etapas.avancar(_FRACAO_CADERNO, "Lendo os questionários e gerando o censo.html")
     resultado.censo_html = _censo_html(pasta_saida, ano, todas, caderno, pdfs_por_tabela, leitor,
                                        gerar_html, incluir_questionarios, pesquisa)
-    conceitos, pontos_conceito = _casar_conceitos(todas, caderno)
+    conceitos, pontos_conceito = _casar_conceitos(todas, caderno) if tratador.tem_caderno else ({}, {})
 
     linhas_relatorio: list[LinhaRelatorio] = []
     for i, (chave, tabela) in enumerate(alvo.items()):
@@ -246,7 +247,7 @@ def _executar(
         pdfs = pdfs_por_tabela.get(chave, [])
         resumo, linhas = _processar_tabela(
             tabela, pasta_saida, ano, [p["texto"] for pdf in pdfs for p in leitor.perguntas(pdf)],
-            caderno.secoes_por_variavel.get(chave, {}), conceitos.get(chave, {}))
+            caderno.secoes_por_variavel.get(chave, {}), conceitos.get(chave, {}), tratador.tem_caderno)
         resumo.pontos_conceito = pontos_conceito.get(chave, {})
         resumo.questionarios = [pdf.name for pdf in pdfs]
         resultado.tabelas.append(resumo)
@@ -382,6 +383,15 @@ def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict, cfg: Conf
     return FontesCaderno(secoes or {}, conceitos, quadros)
 
 
+def _sem_caderno(caminho: Path | None, tratador: TratadorMaterial) -> FontesCaderno:
+    """Material sem Caderno de Conceitos: nada a ler, e a falta não é lacuna."""
+    log.info("Caderno de Conceitos: o %s não publica um; var_concept, var_txt e var_qstn_ivuinstr "
+             "não se aplicam.", tratador.nome)
+    if caminho:
+        log.info("  %s ignorado: não é material do %s.", caminho.name, tratador.nome)
+    return FontesCaderno({}, [], [])
+
+
 def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios) -> list[dict]:
     """Um bloco por PDF (o de Turma serve duas tabelas e aparece uma vez)."""
     blocos, vistos = [], set()
@@ -464,8 +474,10 @@ def _processar_tabela(
     questoes: list[str],
     caderno: dict[str, dict],
     conceitos: dict[str, dict],
+    tem_caderno: bool = True,
 ) -> tuple[ResultadoTabela, list[LinhaRelatorio]]:
-    """JSON da tabela, linhas do relatório e avisos."""
+    """JSON da tabela, linhas do relatório e avisos (sem os do Caderno, se o
+    material não tem um)."""
     enriquecimento, pontos_questao = enriquecer(tabela, questoes, caderno, conceitos)
     caminho = gravar_json(tabela, pasta_saida, ano, enriquecimento)
     linhas = linhas_do_relatorio(tabela, enriquecimento, pontos_questao)
@@ -486,11 +498,11 @@ def _processar_tabela(
         n_imputacao=n_imputacao, n_nao_resposta=n_nao_resposta,
         tabela=tabela, enriquecimento=enriquecimento, pontos_questao=pontos_questao,
     )
-    _registrar_tabela(resumo, sentinelas_sem_marcador)
+    _registrar_tabela(resumo, sentinelas_sem_marcador, tem_caderno)
     return resumo, linhas
 
 
-def _registrar_tabela(r: ResultadoTabela, sentinelas_sem_marcador: list[str]) -> None:
+def _registrar_tabela(r: ResultadoTabela, sentinelas_sem_marcador: list[str], tem_caderno: bool = True) -> None:
     """Linha de resumo e avisos da tabela. Tabela sem nenhum metadado semântico
     é sempre sintoma de problema, por isso é avisada."""
     n = r.n_variaveis
@@ -510,7 +522,7 @@ def _registrar_tabela(r: ResultadoTabela, sentinelas_sem_marcador: list[str]) ->
     elif r.n_com_questao == 0:
         log.warning("%s: %d questões extraídas, mas nenhuma casou com as variáveis — "
                     "var_qstn_qstnlit vazio.", nome, r.n_questoes)
-    if r.n_com_conceito == 0:
+    if tem_caderno and r.n_com_conceito == 0:
         log.warning("%s: nenhum conceito do Caderno casou — var_concept ficará vazio nas %d variáveis.",
                     nome, n)
     if r.n_imputacao or r.n_nao_resposta:

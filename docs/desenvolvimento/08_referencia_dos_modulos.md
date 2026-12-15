@@ -617,6 +617,10 @@ Sinais, do mais forte para o mais fraco:
 
 Quando conteúdo e nome discordam, vence o conteúdo, com aviso que cita os dois.
 
+`localizar_insumos_do_material(raiz)` localiza os insumos de uma árvore
+extraída com o perfil do material: os questionários de cada censo têm nomes
+próprios ("MÓDULO CURSO" só é questionário no perfil da Educação Superior).
+
 O que este módulo NÃO faz: registrar nada no log nem escolher o módulo de PDF
 (quem chama mostra `descricao()`/`aviso`; o módulo vem de `pdf.despacho`,
 de onde também vem o nome do censo).
@@ -629,6 +633,7 @@ Público:
 - `pesquisas_no_conteudo(fonte) -> dict[str, str]` — `{pesquisa: variável que a denunciou}` achadas no dicionário (caminho ou bytes). Ilegível → {}.
 - `pesquisas_nos_nomes(nomes) -> set[str]` — Pesquisas cujos marcadores aparecem em algum dos nomes (só o nome do arquivo).
 - `identificar_material(dicionario, nomes=(), forcada: str | None=None) -> Identificacao` — Qual censo publicou o material (ver a docstring do módulo).
+- `localizar_insumos_do_material(raiz: Path, nomes=(), forcada: str | None=None) -> tuple[InsumosLocalizados, Identificacao | None]` — Insumos da árvore `raiz`, localizados com o perfil do material, e a identificação (None sem dicionário). Se o material é o da configuração ativa, é a mesma localização de `insumos.localizar_insumos`.
 
 ### [`censo_etl/leitores/pdf/__init__.py`](../../censo_etl/leitores/pdf/__init__.py)
 
@@ -721,14 +726,44 @@ Módulo do Censo da Educação Superior (CES).
 
 O CES não publica Caderno de Conceitos (o pacote traz só o Leia-me e notas
 informativas), então as leituras do Caderno devolvem vazio e `tem_caderno` é
-falso: a falta dele não é lacuna.
+falso: a falta dele não é lacuna. Os questionários são os formulários
+"MÓDULO" do Anexo II, sem numeração e em duas colunas — ver `questionarios`.
 
 `TRATADOR` cumpre o contrato comum (`leitores/pdf/contrato`). Nada do Censo
 Escolar entra aqui.
 
 Público:
 
-- classe `TratadorCES` — Censo da Educação Superior: sem Caderno.
+- classe `TratadorCES` — Censo da Educação Superior: sem Caderno; formulários lidos pelo layout.
+
+### [`censo_etl/leitores/pdf/ces/questionarios.py`](../../censo_etl/leitores/pdf/ces/questionarios.py)
+
+Rótulos de campo dos formulários "MÓDULO" do Censo da Educação Superior.
+
+    [{"numero": "", "texto": "Nome do Curso"}, ...]
+
+Os formulários do Anexo II (MÓDULO IES, CURSO, DOCENTE, ALUNO) não numeram
+as perguntas e põem até dois rótulos por linha. Rótulo e alternativa usam a
+mesma fonte e o mesmo corpo; o que os separa é o desenho: **cada alternativa
+tem um marcador (círculo ou caixa) logo à esquerda**, o rótulo não. Então:
+
+1. palavras → linhas (mesmo topo) → trechos (cortados por vão horizontal);
+2. descarta cabeçalho de página (corpo grande), título de seção (negrito ou
+   caixa alta), texto sobreposto (duas camadas de texto no mesmo lugar) e
+   alternativas (marcador à esquerda);
+3. trecho que começa em minúscula, "(" ou "-" logo abaixo de um rótulo da
+   mesma coluna é continuação dele; sem rótulo acima, é fragmento e cai fora.
+
+O núcleo (`rotulos_de_palavras`) é função pura sobre as palavras e os
+marcadores, testável sem PDF. `numero` fica vazio: o documento não numera.
+
+O que este módulo NÃO faz: ler o Caderno (o CES não tem) nem casar rótulos com
+variáveis (`enriquecimento/casamento`).
+
+Público:
+
+- `rotulos_de_palavras(palavras: list[dict], marcadores: Sequence[dict]=()) -> list[str]` — Rótulos de campo de uma página, na ordem de leitura.
+- `extrair_questionario(pdf_path: Path) -> list[Questao]` — Rótulos de campo do formulário, sem repetição (a 1ª ocorrência vale).
 
 ### [`censo_etl/leitores/pdf/comum/__init__.py`](../../censo_etl/leitores/pdf/comum/__init__.py)
 

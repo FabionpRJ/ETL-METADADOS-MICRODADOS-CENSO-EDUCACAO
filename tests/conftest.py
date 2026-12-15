@@ -31,3 +31,23 @@ def dicionario_minimo(tmp_path) -> Path:
     caminho = tmp_path / "dicionario_2025.xlsx"
     wb.save(caminho)
     return caminho
+
+
+# Pacote extraído do Censo da Educação Superior (fora do repositório): aponte a
+# pasta com CENSO_ETL_INSUMOS_CES. Sem ela, os testes que o usam são pulados.
+PASTA_INSUMOS_CES = Path(os.environ["CENSO_ETL_INSUMOS_CES"]) if os.environ.get("CENSO_ETL_INSUMOS_CES") else None
+
+
+@pytest.fixture
+def pasta_ces_questionarios() -> Path:
+    """Pasta dos formulários "MÓDULO" do pacote real do Censo da Educação Superior."""
+    pdfs = sorted(PASTA_INSUMOS_CES.rglob("*MÓDULO*.pdf")) if PASTA_INSUMOS_CES else []
+    if not pdfs:
+        pytest.skip("pacote da Educação Superior ausente (defina CENSO_ETL_INSUMOS_CES)")
+    return pdfs[0].parent
+
+
+@pytest.fixture
+def pdf_ces_curso(pasta_ces_questionarios) -> Path:
+    """O formulário MÓDULO CURSO do pacote real."""
+    return next(pasta_ces_questionarios.glob("*MÓDULO CURSO*.pdf"))

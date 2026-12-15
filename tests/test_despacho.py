@@ -9,6 +9,7 @@ from censo_etl.erros import EntradaInvalida
 from censo_etl.leitores.pdf import ceb, ces, despacho
 from censo_etl.leitores.pdf.contrato import FontesCaderno, TratadorMaterial
 from censo_etl.pipeline import gerar_metadados
+from conftest import PASTA_INSUMOS
 
 
 def test_cada_pesquisa_tem_seu_modulo():
@@ -82,3 +83,20 @@ def test_pipeline_chama_o_tratador_da_pesquisa(pesquisa, dicionario_minimo, tmp_
 def test_fontes_caderno_e_o_mesmo_tipo_nos_dois():
     from censo_etl import pipeline
     assert pipeline.FontesCaderno is FontesCaderno
+
+
+# Mesmo esquema de saída, com os PDFs reais (pulado sem os insumos).
+_QUEST_CEB = PASTA_INSUMOS / "ceb2025_CSV" / "questionarios" / "ceb2025_quest_escola.pdf"
+
+
+@pytest.mark.insumos
+@pytest.mark.lento
+def test_questionario_tem_o_mesmo_esquema_nos_dois(pdf_ces_curso):
+    if not _QUEST_CEB.is_file():
+        pytest.skip("questionário do Censo Escolar ausente")
+    for tratador, pdf in ((ceb.TRATADOR, _QUEST_CEB), (ces.TRATADOR, pdf_ces_curso)):
+        questoes = tratador.extrair_questionario(pdf)
+        assert questoes
+        assert all(set(q) == {"numero", "texto"} for q in questoes)
+        assert all(isinstance(q["numero"], str) and isinstance(q["texto"], str) and q["texto"]
+                   for q in questoes)

@@ -60,7 +60,12 @@ def _id(pacote: Path) -> str:
 
 def cenarios_do_pacote(etl, raiz: Path, pacote: Path) -> tuple[Path, dict[str, dict]]:
     """Dicionário e argumentos de `gerar_metadados` de cada cenário."""
-    ins = etl.insumos.localizar_insumos(raiz)
+    if hasattr(etl, "material"):
+        # 2.0: com o perfil do material (os questionários da Educação Superior têm
+        # nomes próprios). No Censo Escolar é a mesma localização do 1.0.
+        ins, _ = etl.material.localizar_insumos_do_material(raiz, [pacote.name])
+    else:
+        ins = etl.insumos.localizar_insumos(raiz)
     if ins.dicionario is None:
         raise SystemExit(f"{pacote}: dicionário não encontrado")
     q, c = ins.pasta_questionarios, ins.caderno
@@ -105,7 +110,7 @@ def carregar_etl(raiz_codigo: Path):
     # Nome do módulo em cada versão: o 1.0 é plano, o 2.0 é dividido em camadas.
     nomes = {"insumos": ("insumos",), "edicao": ("dominio.edicao", "edicao"),
              "dicionario": ("leitores.dicionario", "dicionario"), "pipeline": ("pipeline",),
-             "logs": ("logs",)}
+             "logs": ("logs",), "material": ("leitores.material",)}   # material: só no 2.0
     modulos = {}
     for apelido, candidatos in nomes.items():
         for nome in candidatos:
