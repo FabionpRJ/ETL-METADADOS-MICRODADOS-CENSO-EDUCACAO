@@ -8,10 +8,9 @@ Sinais, do mais forte para o mais fraco:
 
 1. **forçada** — `--pesquisa` na CLI ou `pesquisa=` na API: vence tudo;
 2. **conteúdo do dicionário** — variáveis que só existem num dos censos
-   (`textos.variaveis_educacao_superior`, `textos.variaveis_escolar`);
-   decide quando só um lado aparece;
-3. **nomes** — do dicionário, do zip e dos PDFs
-   (`textos.marcadores_educacao_superior`, `textos.marcadores_escolar`);
+   (`textos.variaveis_<pesquisa>`: `CO_ENTIDADE`, `CO_IES`); decide quando só
+   um censo aparece;
+3. **nomes** — do dicionário, do zip e dos PDFs (`textos.marcadores_<pesquisa>`);
 4. **nada decidiu** — Censo Escolar, como sempre foi, mas com aviso.
 
 Quando conteúdo e nome discordam, vence o conteúdo, com aviso que cita os dois.
@@ -32,7 +31,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from censo_etl import configuracao
-from censo_etl.configuracao import EDUCACAO_SUPERIOR, ESCOLAR, PESQUISAS, ativa
+from censo_etl.configuracao import ESCOLAR, PESQUISAS, ativa
 from censo_etl.erros import EntradaInvalida
 from censo_etl.insumos.pacote import InsumosLocalizados, localizar_insumos
 from censo_etl.leitores.pdf.despacho import tratador_para
@@ -72,16 +71,18 @@ def _nome(pesquisa: str) -> str:
     return tratador_para(pesquisa).nome
 
 
+# Por convenção, cada pesquisa de PESQUISAS tem em config/textos.toml
+# `variaveis_<pesquisa>` e `marcadores_<pesquisa>`: material novo é configuração,
+# não um `if` a mais aqui.
+
 def _marcadores_de_variavel() -> dict[str, frozenset[str]]:
     textos = ativa().textos
-    return {EDUCACAO_SUPERIOR: frozenset(textos.variaveis_educacao_superior),
-            ESCOLAR: frozenset(textos.variaveis_escolar)}
+    return {p: frozenset(getattr(textos, f"variaveis_{p}")) for p in PESQUISAS}
 
 
 def _marcadores_de_nome() -> dict[str, list[str]]:
     textos = ativa().textos
-    return {EDUCACAO_SUPERIOR: [_comparavel(m) for m in textos.marcadores_educacao_superior],
-            ESCOLAR: [_comparavel(m) for m in textos.marcadores_escolar]}
+    return {p: [_comparavel(m) for m in getattr(textos, f"marcadores_{p}")] for p in PESQUISAS}
 
 
 def _comparavel(texto: str) -> str:

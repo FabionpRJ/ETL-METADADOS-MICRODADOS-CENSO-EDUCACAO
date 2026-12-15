@@ -8,6 +8,29 @@ histórico detalhado, com diagnósticos e números, está em
 
 ### Adicionado
 
+- **Um módulo de PDF por tipo de material** (D19). O ETL identifica sozinho
+  se o material é do Censo Escolar ou do Censo da Educação Superior e
+  encaminha os PDFs ao módulo de cada um:
+
+  ```
+  dicionário + nomes ─► identificação ─► despacho ─┬─► módulo CEB (Caderno + questionários numerados)
+  (leitores/material)   (pdf/despacho)              └─► módulo CES (formulários "MÓDULO", sem Caderno)
+                                                                │ contrato comum (pdf/contrato)
+                                                                ▼
+                                       casamento → JSON, censo.html, relatório → interface
+  ```
+
+  - `censo_etl/leitores/material.py`: identificação pela pesquisa forçada
+    (`--pesquisa`), pelo conteúdo do dicionário (`CO_ENTIDADE` / `CO_IES`),
+    pelos nomes e, sem sinal, Censo Escolar com aviso. A interface e a CLI
+    mostram "Material identificado: …" e não pedem escolha.
+  - `censo_etl/leitores/pdf/`: `contrato.py`, `despacho.py`, `comum/`,
+    `ceb/` (os leitores de sempre) e `ces/` (novo).
+  - Educação Superior: os formulários do Anexo II viram `var_qstn_qstnlit`
+    (272 de 806 variáveis no pacote de 2025) e o bloco de questionários do
+    `censo.html`; o pacote é localizado com o perfil do material.
+  - Testes: `test_material.py`, `test_despacho.py`, `test_ces_questionarios.py`
+    (os de PDF real usam `CENSO_ETL_INSUMOS_CES`).
 - Documentação para desenvolvedores em `docs/desenvolvimento/` (visão geral,
   ambiente, percurso de um processamento, 11 receitas de manutenção, testes,
   armadilhas, fluxo de Git/GitHub) e a aba **Ajuda → Documentação para
@@ -21,6 +44,14 @@ histórico detalhado, com diagnósticos e números, está em
 
 ### Mudado
 
+- Leitores de PDF do Censo Escolar movidos para `censo_etl/leitores/pdf/ceb/`
+  e `texto_garbled` para `leitores/pdf/comum/texto.py`, sem mudar a lógica:
+  a saída dos 5 pacotes do Censo Escolar é idêntica, byte a byte.
+- Identificação da pesquisa: o conteúdo do dicionário passa a valer mais que
+  o nome dos arquivos (antes, um nome com "educação superior" vencia), e a
+  falta de sinal gera aviso em vez de cair em silêncio no Censo Escolar.
+- Educação Superior: sem os avisos de "Caderno de Conceitos ausente", que não
+  se aplicam (o CES não publica Caderno).
 - Dicionário do Censo da Educação Superior: categorias no formato `0. Não` /
   `1. Sim` agora viram rótulos de valor (`var_catgry_labels`) — antes eram lidas
   como nota e as variáveis chegavam sem categorias ao Metadata Editor. Linhas

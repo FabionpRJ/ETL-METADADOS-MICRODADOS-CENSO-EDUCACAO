@@ -269,6 +269,18 @@ turma). Falha na extração é graciosa: segue sem Caderno, com aviso.
 - Nada extraído → aviso.
 - A leitura é memorizada por caminho (o PDF de Turma serve três usos).
 
+**Censo da Educação Superior** (D19): `leitores/pdf/ces/questionarios.py`
+devolve o mesmo `[{"numero", "texto"}]` para os formulários do Anexo II
+("MÓDULO IES/CURSO/DOCENTE/ALUNO"), que não numeram e põem dois rótulos por
+linha. Alternativa é o trecho com marcador (círculo) logo à esquerda; caem
+fora cabeçalho de página, título de seção em negrito ou caixa alta, texto
+sobreposto e fragmentos; rótulo em duas linhas é juntado. `numero` fica vazio.
+O formulário de IES serve IES, Local de Oferta, Biblioteca e Laboratório. A
+Educação Superior não tem Caderno: os campos dele não se aplicam e não há
+aviso de ausência. Qual leitor roda é decidido por
+`leitores/pdf/despacho.py` a partir do material identificado
+(`leitores/material.py`).
+
 ### 6.3 Casamentos
 
 Em [censo_etl/enriquecimento/casamento.py](../censo_etl/enriquecimento/casamento.py);

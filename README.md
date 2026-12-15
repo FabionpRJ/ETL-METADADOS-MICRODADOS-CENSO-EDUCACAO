@@ -1,4 +1,4 @@
-# ETL_2.0 — metadados do Censo Escolar para o World Bank Metadata Editor
+# ETL_2.0 — metadados do Censo Escolar e do Censo da Educação Superior para o World Bank Metadata Editor
 
 Transforma os insumos oficiais do INEP nos metadados consumidos pelo
 **World Bank Metadata Editor**. Segunda geração do ETL: **mesma saída do
@@ -26,6 +26,18 @@ perfil de edição .toml (opc.)   ─┘          ceb2025_relatorio_casamento.cs
   prefixo `ces`) e **tudo** o que ele traz, inclusive a coluna "Observação".
   No Censo Escolar, a mesma **saída completa** é opcional (`--completo`), para
   a saída padrão continuar a do 1.0. Ver [docs/decisoes.md](docs/decisoes.md) D18.
+- **Cada censo com o seu módulo de PDF, sem perguntar.** O ETL identifica o
+  material (pelo conteúdo do dicionário e, se ele não disser, pelos nomes) e
+  manda os PDFs para o módulo certo; a tela mostra "Material identificado: …".
+  O Censo Escolar usa o Caderno de Conceitos e os questionários numerados, como
+  sempre; a Educação Superior não tem Caderno, e os formulários "MÓDULO" do
+  Anexo II são lidos pelo layout. Se a identificação falhar, há aviso e o
+  material é tratado como Censo Escolar (`--pesquisa` força na CLI). Ver D19.
+
+  ```
+  identificação ─► despacho ─┬─► módulo do Censo Escolar ──────────┐
+                             └─► módulo da Educação Superior ──────┴─► mesma saída: JSON, censo.html, relatório
+  ```
 
 ## O que há de novo em relação ao 1.0
 
@@ -290,7 +302,8 @@ censo_etl/                 núcleo
   configuracao/            config/*.toml: carga, validação, perfis, configuração ativa
   dominio/                 modelos, registro de tabelas, ano e nomes de saída
   insumos/                 identificação pelo nome, pacote zip/pasta, CSVs
-  leitores/                dicionário .xlsx e PDFs
+  leitores/                dicionário .xlsx, identificação do material e PDFs
+    pdf/                   contrato + despacho; ceb/ (Censo Escolar), ces/ (Educação Superior), comum/
   enriquecimento/          casamento, valores especiais, formato
   saidas/                  JSON do Metadata Editor, relatório, censo.html
   analise/                 reconhecimento, comparação de edições, assistente, revisão, qualidade

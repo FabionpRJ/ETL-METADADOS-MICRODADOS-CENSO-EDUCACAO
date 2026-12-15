@@ -942,3 +942,49 @@ matriz, que cai na coluna de notas e vai para `var_notes` como no 1.0; nas
 duas últimas, a nota verdadeira foi empurrada para a coluna O, que só a saída
 completa grava.
 
+
+## 12. Um módulo de PDF por tipo de material (2026-12)
+
+**Motivação.** O tratamento dos PDFs (Caderno de Conceitos e questionários)
+era o do Censo Escolar, importado direto pelo pipeline. O pacote da Educação
+Superior não tem Caderno e seus questionários (Anexo II, "MÓDULO
+IES/CURSO/DOCENTE/ALUNO") são formulários sem numeração, em duas colunas,
+com rótulo e alternativa na mesma fonte e corpo: o leitor do Censo Escolar
+extraía 0, 0, 3 e 5 "questões" (só subtítulos), e o perfil da Educação
+Superior nem ligava as tabelas a eles. A coordenação propôs identificar o
+material e encaminhar, sem perguntar, para um módulo próprio.
+
+**O que entrou** ([decisoes.md](decisoes.md) D19), em passos com comparação
+byte a byte a cada um:
+
+1. Os quatro leitores do Censo Escolar movidos para `leitores/pdf/ceb/` e
+   `texto_garbled` para `leitores/pdf/comum/`, sem mudar a lógica.
+2. `leitores/pdf/contrato.py` e `leitores/pdf/despacho.py`; o pipeline pede o
+   módulo à pesquisa e só conhece o contrato.
+3. `leitores/material.py`: identificação (forçada > conteúdo do dicionário >
+   nomes > Censo Escolar com aviso). O conteúdo passou a valer mais que o nome.
+4. `leitores/pdf/ces/`: formulários lidos pelo layout (o marcador à esquerda
+   separa alternativa de rótulo); sem Caderno (`tem_caderno`); o pacote é
+   localizado com o perfil do material (`localizar_insumos_do_material`).
+5. Interface, CLI e assistente mostram "Material identificado: …".
+
+**Verificação.** Antes de mover qualquer código, os 8 cenários de
+`scripts/rodar_cenarios.py` foram gravados com o 2.0 nos 5 pacotes do Censo
+Escolar e no da Educação Superior (`.referencia/antes_modulos`, igual à
+referência do 1.0). Depois de cada passo:
+
+| Passo | Censo Escolar (5 pacotes × 8 cenários) | Educação Superior |
+|---|---|---|
+| 1–3 | JSONs, censo.html, relatórios e caches idênticos byte a byte; no log, só a linha "Material identificado" | idêntico byte a byte |
+| 4–5 | idem | 46 arquivos mudam de propósito: 272 de 806 variáveis com `var_qstn_qstnlit`, 4 questionários no censo.html; somem 9 avisos de Caderno e os de questionário ausente |
+
+`pytest -m lento` (paridade com o 1.0) passou nos 5 pacotes no fim. Uma
+armadilha da comparação: `tests/comparacao.py` tira as chaves de bastidor só
+do lado da referência (feito para 1.0 × 2.0) e acusa diferença ao comparar
+2.0 com 2.0; o `diff` byte a byte é a prova nesse caso.
+
+**O que ficou pendente.** O limiar de casamento da Educação Superior é o do
+Censo Escolar: 144 dos 272 casamentos ficam entre 0,50 e 0,59, com acertos e
+erros misturados. `insumos/pacote.eh_caderno_pelo_texto` continua procurando
+"censo escolar" na 1ª página (roda antes de o material ser conhecido;
+inofensivo para a Educação Superior, que não tem Caderno).

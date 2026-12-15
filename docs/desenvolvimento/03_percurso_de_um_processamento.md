@@ -43,6 +43,11 @@ partir da `Sessao` e guarda a resposta de volta.
   índice do zip (`censo_etl/insumos/pacote.py:inspecionar_zip`) e o dicionário
   de dentro dele (`ler_membro_zip`); zip ilegível vira `EntradaInvalida` com a
   mensagem que a tela mostra.
+- `interface/insumos.py:identificacao_prevista` identifica o material (Censo
+  Escolar ou Educação Superior) pelo conteúdo do dicionário e pelos nomes
+  (`censo_etl/leitores/material.py:identificar_material`); a tela só mostra
+  "Material identificado: …". No modo ZIP, `preparar` reclassifica o zip com o
+  perfil do material, porque os questionários de cada censo têm nomes próprios.
 - `interface/insumos.py:ano_previsto` aplica a cascata do ano só pelos nomes
   (`censo_etl/dominio/edicao.py:detectar_ano_em_cascata`).
 - `interface/insumos.py:configuracao_da_sessao` chama
@@ -66,27 +71,30 @@ digital (SHA-256) dos arquivos: um ZIP de 85 MB não é relido a cada clique.
 `interface/telas/gerar.py:_processar`:
 
 1. `interface/insumos.py:materializar` grava os insumos numa pasta temporária
-   (`extrair_insumos_zip` extrai só `.xlsx`/`.xls`/`.pdf`; `localizar_insumos`
-   acha dicionário, Caderno e pasta de questionários **pelos nomes dos
-   arquivos**, nunca pelo nome das pastas).
-2. Recalcula o ano com os arquivos reais e a configuração.
-3. Chama `censo_etl/pipeline.py:gerar_metadados` com `configuracao=cfg` e um
-   callback `progresso` que move a barra.
+   (`extrair_insumos_zip` extrai só `.xlsx`/`.xls`/`.pdf`;
+   `censo_etl/leitores/material.py:localizar_insumos_do_material` acha
+   dicionário, Caderno e pasta de questionários **pelos nomes dos arquivos**,
+   com o perfil do material, nunca pelo nome das pastas).
+2. Recalcula o ano e a identificação do material com os arquivos reais.
+3. Chama `censo_etl/pipeline.py:gerar_metadados` com `configuracao=cfg`,
+   `identificacao=` e um callback `progresso` que move a barra.
 
 ## 5. Dentro do pipeline
 
-`censo_etl/pipeline.py:gerar_metadados` ativa a configuração (`with usar(cfg)`),
-coleta os avisos do log e chama `censo_etl/pipeline.py:_executar`, que faz:
+`censo_etl/pipeline.py:gerar_metadados` identifica o material se ninguém o fez
+(`pipeline.py:_identificar`), ativa a configuração dele (`with usar(cfg)`),
+registra "Material identificado: …", coleta os avisos do log e chama `censo_etl/pipeline.py:_executar`, que faz:
 
 | Ordem | Função | O que faz |
 |---|---|---|
 | 1 | `pipeline.py:_ler_e_recortar` | lê o dicionário **inteiro** (`leitores/dicionario.py:ler_dicionario`) e separa as tabelas pedidas |
-| 2 | `pipeline.py:_localizar_questionarios` | um ou mais PDFs por tabela (`insumos/pacote.py:localizar_questionarios`) |
-| 3 | `pipeline.py:_ler_caderno` | duas leituras do Caderno, cada uma com cache (`cache.py:impressao_digital`) |
-| 4 | `pipeline.py:_censo_html` | grava o `censo.html` com tudo, sem recorte |
-| 5 | `pipeline.py:_casar_conceitos` | `var_concept` de todas as tabelas (`casamento.py:mapear_conceitos_por_variavel`) |
-| 6 | `pipeline.py:_processar_tabela` | por tabela do recorte: casa as questões (`pipeline.py:enriquecer`), grava o JSON (`metadata_editor.py:gravar_json`), monta as linhas do relatório e avisa o que faltou |
-| 7 | `relatorio.py:gravar_relatorio` | o CSV de casamento |
+| 2 | `despacho.py:tratador_para` | o módulo de PDF do material (`leitores/pdf/ceb` ou `leitores/pdf/ces`; D19) |
+| 3 | `pipeline.py:_localizar_questionarios` | um ou mais PDFs por tabela (`insumos/pacote.py:localizar_questionarios`) |
+| 4 | `pipeline.py:_ler_caderno` | duas leituras do Caderno pelo módulo, cada uma com cache (`cache.py:impressao_digital`); material sem Caderno passa por `pipeline.py:_sem_caderno` |
+| 5 | `pipeline.py:_censo_html` | grava o `censo.html` com tudo, sem recorte |
+| 6 | `pipeline.py:_casar_conceitos` | `var_concept` de todas as tabelas (`casamento.py:mapear_conceitos_por_variavel`) |
+| 7 | `pipeline.py:_processar_tabela` | por tabela do recorte: casa as questões (`pipeline.py:enriquecer`), grava o JSON (`metadata_editor.py:gravar_json`), monta as linhas do relatório e avisa o que faltou |
+| 8 | `relatorio.py:gravar_relatorio` | o CSV de casamento |
 
 Entre as etapas, `pipeline.py:_Etapas` chama `progresso` e confere `cancelar`.
 

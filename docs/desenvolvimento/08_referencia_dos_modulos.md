@@ -617,10 +617,9 @@ Sinais, do mais forte para o mais fraco:
 
 1. **forçada** — `--pesquisa` na CLI ou `pesquisa=` na API: vence tudo;
 2. **conteúdo do dicionário** — variáveis que só existem num dos censos
-   (`textos.variaveis_educacao_superior`, `textos.variaveis_escolar`);
-   decide quando só um lado aparece;
-3. **nomes** — do dicionário, do zip e dos PDFs
-   (`textos.marcadores_educacao_superior`, `textos.marcadores_escolar`);
+   (`textos.variaveis_<pesquisa>`: `CO_ENTIDADE`, `CO_IES`); decide quando só
+   um censo aparece;
+3. **nomes** — do dicionário, do zip e dos PDFs (`textos.marcadores_<pesquisa>`);
 4. **nada decidiu** — Censo Escolar, como sempre foi, mas com aviso.
 
 Quando conteúdo e nome discordam, vence o conteúdo, com aviso que cita os dois.

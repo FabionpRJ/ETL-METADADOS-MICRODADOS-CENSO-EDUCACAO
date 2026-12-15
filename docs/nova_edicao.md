@@ -96,7 +96,14 @@ Para que a próxima pessoa (ou você, no ano que vem) não refaça as decisões:
 Precisa de alguém que programe quando:
 
 - o **layout de um PDF** mudou (o Caderno não rende conceitos mesmo sendo
-  achado; um questionário rende zero questões) — `censo_etl/leitores/pdf/`;
+  achado; um questionário rende zero questões) — no módulo do censo:
+  `censo_etl/leitores/pdf/ceb/` (Censo Escolar) ou `censo_etl/leitores/pdf/ces/`
+  (Educação Superior);
+- a tela diz **"Material não identificado"** (o dicionário não tem `CO_ENTIDADE`
+  nem `CO_IES` e os nomes não dizem de que censo é): o material foi tratado
+  como Censo Escolar. Se for da Educação Superior, processe pela linha de
+  comando com `--pesquisa educacao_superior`, ou acrescente a variável típica
+  em `variaveis_educacao_superior` de `config/textos.toml`;
 - o dicionário veio em **`.xls`** (salve como `.xlsx` no Excel e envie de novo —
   isso resolve sem código);
 - uma **regra de conteúdo** precisa mudar (o que vai em `var_universe`, o

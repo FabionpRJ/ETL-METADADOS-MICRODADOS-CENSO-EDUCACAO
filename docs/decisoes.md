@@ -246,6 +246,55 @@ merecem revisão de quem conhece o domínio.
 
 ---
 
+## D19. Um módulo de PDF por tipo de material, escolhido pela identificação
+
+**Contexto.** O tratamento do Caderno de Conceitos e dos questionários foi
+escrito para o Censo Escolar e é validado byte a byte contra o 1.0 (D12). O
+Censo da Educação Superior não publica Caderno e seus questionários (Anexo II,
+"MÓDULO IES/CURSO/DOCENTE/ALUNO") são formulários sem numeração, em duas
+colunas, que o leitor do Censo Escolar não lê (0 a 5 "questões" por PDF).
+Ajeitar o leitor do Censo Escolar para os dois o encheria de exceções e
+arriscaria a paridade. A proposta da coordenação: identificar o material e
+encaminhar, sem perguntar ao usuário, para o módulo adequado.
+
+**Decisão.**
+
+1. **Identificação** (`censo_etl/leitores/material.py:identificar_material`),
+   do sinal mais forte para o mais fraco: a pesquisa **forçada**
+   (`--pesquisa`); o **conteúdo do dicionário** (`textos.variaveis_escolar`:
+   `CO_ENTIDADE`; `textos.variaveis_educacao_superior`: `CO_IES`), que decide
+   quando só um lado aparece; os **nomes** do dicionário, do zip e dos PDFs
+   (`textos.marcadores_escolar`, `textos.marcadores_educacao_superior`); e,
+   sem nenhum sinal, Censo Escolar **com aviso**. Conteúdo e nome em
+   desacordo: vale o conteúdo, com aviso. Isto revê a ordem do item 1 de D18,
+   em que o nome vinha antes do conteúdo.
+2. **Despacho** (`censo_etl/leitores/pdf/despacho.py:tratador_para`): cada
+   pesquisa tem um módulo (`leitores/pdf/ceb/`, `leitores/pdf/ces/`) que cumpre
+   o contrato `leitores/pdf/contrato.py` (`Questao`, `FontesCaderno`,
+   `TratadorMaterial`). O resto do ETL só conhece o contrato. O que é igual
+   nos dois fica em `leitores/pdf/comum/`; nada de um censo entra no módulo
+   do outro.
+3. **Censo Escolar:** os leitores de sempre, só movidos. Saída idêntica.
+4. **Educação Superior:** sem Caderno (`tem_caderno` falso; a falta dele não é
+   lacuna nem alerta). Os formulários são lidos pelo layout: alternativa é o
+   trecho com marcador (círculo) logo à esquerda; o resto, menos cabeçalhos,
+   títulos e texto sobreposto, é rótulo de campo, com `numero` vazio. O
+   formulário de IES serve também Local de Oferta, Biblioteca e Laboratório.
+5. **Transparência:** a interface e a CLI mostram "Material identificado: …";
+   nenhuma pede que se escolha o módulo.
+
+**Custo aceito.** Na Educação Superior, `var_qstn_qstnlit` passa a vir dos
+formulários (272 de 806 variáveis no pacote de 2025), pelo mesmo casamento e
+limiar do Censo Escolar: 144 desses casamentos ficam na faixa 0,50–0,59, onde
+há acertos ("Cor/Raça do Aluno") e erros ("Número do endereço" →
+"Endereço do Local de Oferta"). O relatório de casamento mostra todos.
+A heurística de layout foi calibrada nos formulários de 2025.
+
+**Status.** A ordem nova da identificação (item 1) e o limiar de casamento da
+Educação Superior merecem revisão do dono do projeto (tabela abaixo).
+
+---
+
 # Decisões pendentes do dono do projeto
 
 O 2.0 deixou cada uma configurável, sem decidir:
@@ -260,3 +309,5 @@ O 2.0 deixou cada uma configurável, sem decidir:
 | Atualizar o Streamlit | `requirements.txt` + `scripts/verificar_navegador.py` | 1.58 |
 | Prefixo de saída da Educação Superior (D18) | `textos.prefixo_edicao` em `config/pesquisas/educacao_superior.toml` | `ces` |
 | Saída completa por padrão também no Censo Escolar (D18) | `dicionario.saida_completa` em `config/dicionario.toml` (quebra a paridade com o 1.0) | desligada |
+| Conteúdo do dicionário antes do nome na identificação do material (D19) | `censo_etl/leitores/material.py:identificar_material` | conteúdo primeiro |
+| Limiar de casamento das questões na Educação Superior (D19) | `[casamento]` em `config/pesquisas/educacao_superior.toml` | o do Censo Escolar |

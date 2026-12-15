@@ -99,3 +99,13 @@ def test_detectar_pesquisa_dos_insumos_delega(tmp_path):
 def test_toda_pesquisa_tem_nome(tmp_path):
     for pesquisa in PESQUISAS:
         assert Identificacao(pesquisa, FORCADA).nome != pesquisa
+
+
+def test_toda_pesquisa_tem_marcadores_na_configuracao():
+    """Convenção da identificação: `variaveis_<pesquisa>` e `marcadores_<pesquisa>`
+    em config/textos.toml para cada pesquisa (material novo é configuração)."""
+    from censo_etl.configuracao import ativa
+
+    for pesquisa in PESQUISAS:
+        assert getattr(ativa().textos, f"variaveis_{pesquisa}")
+        assert getattr(ativa().textos, f"marcadores_{pesquisa}")
