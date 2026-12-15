@@ -105,16 +105,3 @@ def extrair_por_layout(pdf_path: Path) -> list[dict]:
             vistos.add(texto.lower())
             perguntas.append({"numero": "", "texto": texto})
     return perguntas
-
-
-class LeitorQuestionarios:
-    """Memoriza a extração por caminho: o PDF de Turma serve turma,
-    curso_tecnico e o censo.html."""
-
-    def __init__(self) -> None:
-        self._cache: dict[Path, list[dict]] = {}
-
-    def perguntas(self, pdf_path: Path) -> list[dict]:
-        if pdf_path not in self._cache:
-            self._cache[pdf_path] = extrair_questionario(pdf_path)
-        return self._cache[pdf_path]

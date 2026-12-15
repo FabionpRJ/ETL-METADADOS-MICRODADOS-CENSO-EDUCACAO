@@ -607,7 +607,7 @@ Só extraem; o casamento com as variáveis fica em `censo_etl.casamento`.
 
 Módulo do Censo Escolar da Educação Básica (CEB): Caderno de Conceitos e questionários.
 
-Os leitores daqui são os do ETL_1.0 (paridade byte a byte):
+Os leitores daqui são os do ETL_1.0 (paridade byte a byte, docs/decisoes.md):
 
 - `questionarios` — questões numeradas ("1 - Nome") e, no formulário de Turma,
   rótulos por corpo de fonte;
@@ -615,7 +615,12 @@ Os leitores daqui são os do ETL_1.0 (paridade byte a byte):
 - `caderno_conceitos` — conceitos pela tipografia, para o censo.html e var_concept;
 - `caderno_quadros` — os seis quadros de referência do anexo.
 
-Nada do Censo da Educação Superior entra aqui.
+`TRATADOR` os expõe pelo contrato comum (`leitores/pdf/contrato`). Nada do
+Censo da Educação Superior entra aqui.
+
+Público:
+
+- classe `TratadorCEB` — Censo Escolar: tem Caderno de Conceitos e questionários numerados.
 
 ### [`censo_etl/leitores/pdf/ceb/caderno_conceitos.py`](../../censo_etl/leitores/pdf/ceb/caderno_conceitos.py)
 
@@ -676,11 +681,35 @@ Público:
 
 - `extrair_questionario(pdf_path: Path) -> list[dict]` — Questões numeradas; se não houver nenhuma, rótulos de campo por layout.
 - `extrair_por_layout(pdf_path: Path) -> list[dict]` — Rótulos de campo de um questionário NÃO numerado.
-- classe `LeitorQuestionarios` — Memoriza a extração por caminho: o PDF de Turma serve turma, curso_tecnico e o censo.html.
+
+### [`censo_etl/leitores/pdf/ces/__init__.py`](../../censo_etl/leitores/pdf/ces/__init__.py)
+
+Módulo do Censo da Educação Superior (CES).
+
+O CES não publica Caderno de Conceitos (o pacote traz só o Leia-me e notas
+informativas), então as leituras do Caderno devolvem vazio e `tem_caderno` é
+falso: a falta dele não é lacuna.
+
+`TRATADOR` cumpre o contrato comum (`leitores/pdf/contrato`). Nada do Censo
+Escolar entra aqui.
+
+Público:
+
+- classe `TratadorCES` — Censo da Educação Superior: sem Caderno.
 
 ### [`censo_etl/leitores/pdf/comum/__init__.py`](../../censo_etl/leitores/pdf/comum/__init__.py)
 
 O que é igual no tratamento dos PDFs de todos os tipos de material.
+
+### [`censo_etl/leitores/pdf/comum/leitor.py`](../../censo_etl/leitores/pdf/comum/leitor.py)
+
+Memo da extração de questionários por caminho, para qualquer tipo de material.
+
+O que este módulo NÃO faz: ler PDF (recebe a função do módulo do material).
+
+Público:
+
+- classe `LeitorQuestionarios` — Memoriza a extração por caminho: o PDF de Turma serve turma, curso_tecnico e o censo.html.
 
 ### [`censo_etl/leitores/pdf/comum/texto.py`](../../censo_etl/leitores/pdf/comum/texto.py)
 
@@ -691,6 +720,44 @@ O que este módulo NÃO faz: abrir PDF nem saber de que censo ele é.
 Público:
 
 - `texto_garbled(texto: str) -> bool` — Texto com letras duplicadas, típico de PDF mal renderizado.
+
+### [`censo_etl/leitores/pdf/contrato.py`](../../censo_etl/leitores/pdf/contrato.py)
+
+Contrato entre os módulos de PDF (um por tipo de material) e o resto do ETL.
+
+Todo módulo — `leitores/pdf/ceb`, `leitores/pdf/ces`, … — entrega exatamente
+estas estruturas; `pipeline`, `enriquecimento/`, `saidas/` e `interface/` só
+conhecem o contrato, nunca o módulo que o cumpriu. As formas são as que o ETL
+sempre gravou (dicts com estas chaves), para que os JSONs, os caches e o
+censo.html não mudem um byte.
+
+O que este módulo NÃO faz: ler PDF, escolher o módulo (`despacho`) nem casar
+textos com variáveis (`enriquecimento/casamento`).
+
+Público:
+
+- classe `Questao` — Uma pergunta (ou rótulo de campo) de questionário. `numero` vazio quando o documento não numera: inventar seria enganoso.
+- classe `FontesCaderno` — O que o Caderno de Conceitos rende, já casado por seção.
+- classe `TratadorMaterial` — O que um módulo de tipo de material oferece ao pipeline.
+
+### [`censo_etl/leitores/pdf/despacho.py`](../../censo_etl/leitores/pdf/despacho.py)
+
+Despacho: qual módulo trata os PDFs de cada tipo de material.
+
+    tratador = tratador_para(pesquisa)      # pesquisa: edicao.PESQUISAS
+    tratador.extrair_questionario(pdf)
+
+É o único lugar que conhece os módulos. Para um tipo de material novo: crie
+`leitores/pdf/<tipo>/` com um `TRATADOR` que cumpra `contrato.TratadorMaterial`
+e acrescente-o a `_TRATADORES` (receita em
+docs/desenvolvimento/04_receitas_de_manutencao.md).
+
+O que este módulo NÃO faz: identificar o material (`leitores/material`) nem ler PDF.
+
+Público:
+
+- `tratador_para(pesquisa: str) -> TratadorMaterial` — O módulo que trata os PDFs da `pesquisa`; `EntradaInvalida` se não houver.
+- `pesquisas_registradas() -> tuple[str, ...]` — As pesquisas que têm módulo (para conferir que nenhuma ficou sem).
 
 ### [`censo_etl/logs.py`](../../censo_etl/logs.py)
 

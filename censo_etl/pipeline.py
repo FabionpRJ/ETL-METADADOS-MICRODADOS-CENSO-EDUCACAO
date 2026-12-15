@@ -49,10 +49,9 @@ from censo_etl.enriquecimento.valores_especiais import IMPUTACAO, parece_sentine
 from censo_etl.erros import EntradaInvalida, ProcessamentoCancelado
 from censo_etl.insumos.pacote import localizar_questionarios
 from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos, ler_dicionario
-from censo_etl.leitores.pdf.ceb.caderno_conceitos import extrair_conceitos
-from censo_etl.leitores.pdf.ceb.caderno_quadros import extrair_quadros
-from censo_etl.leitores.pdf.ceb.caderno_secoes import extrair_secoes
-from censo_etl.leitores.pdf.ceb.questionarios import LeitorQuestionarios
+from censo_etl.leitores.pdf.comum.leitor import LeitorQuestionarios
+from censo_etl.leitores.pdf.contrato import FontesCaderno, TratadorMaterial
+from censo_etl.leitores.pdf.despacho import tratador_para
 from censo_etl.saidas.censo_html import gerar_censo_html, montar_dicionario, montar_questionario
 from censo_etl.saidas.metadata_editor import EnriquecimentoVariavel, gravar_json
 from censo_etl.saidas.relatorio import LinhaRelatorio, gravar_relatorio
@@ -102,13 +101,6 @@ class ResultadoExecucao:
     # A configuração usada (com a pesquisa): regerar em memória depois de uma
     # revisão precisa dela, ou os nomes e textos sairiam os da configuração ativa.
     configuracao_usada: Configuracao | None = field(default=None, repr=False)
-
-
-@dataclass
-class _FontesCaderno:
-    secoes_por_variavel: dict[str, dict[str, dict]]   # var_txt / var_qstn_ivuinstr
-    conceitos: list[dict]                             # censo.html e var_concept
-    quadros: list[dict]
 
 
 def gerar_metadados(
@@ -214,9 +206,10 @@ def _executar(
     resultado = ResultadoExecucao(ano=ano, pesquisa=pesquisa, saida_completa=saida_completa)
 
     etapas.avancar(_FRACAO_DICIONARIO, "Lendo o Caderno de Conceitos")
-    leitor = LeitorQuestionarios()
+    tratador = tratador_para(pesquisa)   # o módulo de PDF do material
+    leitor = LeitorQuestionarios(tratador.extrair_questionario)
     pdfs_por_tabela = _localizar_questionarios(pasta_questionarios, todas, alvo)
-    caderno = _ler_caderno(caminho_caderno, pasta_saida, todas, cfg)
+    caderno = _ler_caderno(caminho_caderno, pasta_saida, todas, cfg, tratador)
 
     etapas.avancar(_FRACAO_CADERNO, "Lendo os questionários e gerando o censo.html")
     resultado.censo_html = _censo_html(pasta_saida, ano, todas, caderno, pdfs_por_tabela, leitor,
@@ -255,7 +248,7 @@ def _registrar_inicio(caminho_dicionario: Path, ano: str | None) -> None:
                     prefixo_edicao(None))
 
 
-def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: _FontesCaderno,
+def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: FontesCaderno,
                 pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios,
                 gerar_html: bool, incluir_questionarios: bool, pesquisa: str) -> Path | None:
     """Questionários estruturados (lidos mesmo sem HTML: aquecem o leitor) e o censo.html."""
@@ -269,7 +262,7 @@ def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: _Fonte
                               montar_dicionario(todas), pesquisa)
 
 
-def _casar_conceitos(todas: dict, caderno: _FontesCaderno) -> tuple[dict, dict[str, dict[str, float]]]:
+def _casar_conceitos(todas: dict, caderno: FontesCaderno) -> tuple[dict, dict[str, dict[str, float]]]:
     """`var_concept` de todas as tabelas do dicionário, e a pontuação de cada casamento."""
     pontos: dict[str, dict[str, float]] = {}
     conceitos = mapear_conceitos_por_variavel(
@@ -322,8 +315,9 @@ def _impressao_casamento(cfg: Configuracao) -> str:
     return "" if configuracao.e_padrao(cfg, *secoes) else cfg.impressao(*secoes)
 
 
-def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict, cfg: Configuracao) -> _FontesCaderno:
-    """As duas leituras do Caderno, cada uma com seu cache versionado."""
+def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict, cfg: Configuracao,
+                 tratador: TratadorMaterial) -> FontesCaderno:
+    """As duas leituras do Caderno (pelo módulo do material), cada uma com seu cache versionado."""
     variaveis = {chave: t.variaveis for chave, t in todas.items()}
     nomes = {chave: [v.nome for v in vs] for chave, vs in variaveis.items()}
 
@@ -336,7 +330,7 @@ def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict, cfg: Conf
     elif caminho and caminho.is_file():
         log.info("  Extraindo conceitos do Caderno: %s ...", caminho.name)
         try:
-            secoes = mapear_secoes_por_variavel(extrair_secoes(caminho), variaveis)
+            secoes = mapear_secoes_por_variavel(tratador.extrair_secoes(caminho), variaveis)
         except Exception as exc:
             log.error("Não foi possível ler o Caderno: %s", exc)
         else:
@@ -357,12 +351,12 @@ def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict, cfg: Conf
             if dados is not None:
                 log.info("  Conceitos já estruturados: %s (leitura do PDF dispensada)", caminho_cache.name)
             else:
-                dados = {"conceitos": extrair_conceitos(caminho), "quadros": extrair_quadros(caminho)}
+                dados = {"conceitos": tratador.extrair_conceitos(caminho), "quadros": tratador.extrair_quadros(caminho)}
                 cache.gravar(caminho_cache, impressao, dados)
             conceitos, quadros = dados["conceitos"], dados["quadros"]
         except Exception as exc:
             log.warning("Não foi possível extrair conceitos/quadros do Caderno: %s", exc)
-    return _FontesCaderno(secoes or {}, conceitos, quadros)
+    return FontesCaderno(secoes or {}, conceitos, quadros)
 
 
 def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios) -> list[dict]:
@@ -381,7 +375,7 @@ def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQu
     return blocos
 
 
-def _gravar_censo_html(destino: Path, caderno: _FontesCaderno,
+def _gravar_censo_html(destino: Path, caderno: FontesCaderno,
                        questionarios: list[dict], dicionario: list[dict], pesquisa: str) -> Path | None:
     if not (caderno.conceitos or caderno.quadros or questionarios or dicionario):
         log.warning("Nenhuma fonte disponível; censo.html não será gerado.")
