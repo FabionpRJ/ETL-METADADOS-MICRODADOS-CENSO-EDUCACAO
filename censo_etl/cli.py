@@ -80,15 +80,17 @@ def _gerar(args: argparse.Namespace) -> int:
     caderno = Path(args.caderno) if args.caderno else _caderno_no_diretorio_atual()
     pdfs = sorted(questionarios.glob("*.pdf")) if questionarios and questionarios.is_dir() else []
     ano = args.ano or detectar_ano_em_cascata(dicionario, [caderno, *pdfs])
-    from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos
+    from censo_etl.leitores.material import identificar_material
 
-    pesquisa = args.pesquisa or detectar_pesquisa_dos_insumos(dicionario, [caderno])
-    cfg = _configuracao(args, ano, pesquisa)
+    # O módulo que lê os PDFs segue o material; --pesquisa só para forçar.
+    identificacao = identificar_material(dicionario, [caderno], forcada=args.pesquisa)
+    print(identificacao.descricao())
+    cfg = _configuracao(args, ano, identificacao.pesquisa)
     for origem in cfg.origens[1:]:
         print(f"Perfil aplicado: {origem}")
 
     resultado = gerar_metadados(
-        dicionario, Path(args.pasta_saida), questionarios, caderno, ano=ano, pesquisa=pesquisa,
+        dicionario, Path(args.pasta_saida), questionarios, caderno, ano=ano, identificacao=identificacao,
         tabelas_alvo=args.tabelas, gerar_html=not args.sem_html,
         incluir_questionarios=not args.sem_questionarios_no_html,
         saida_completa=True if args.completo else None, configuracao=cfg,

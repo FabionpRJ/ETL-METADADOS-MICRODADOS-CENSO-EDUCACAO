@@ -143,6 +143,8 @@ class Textos:
     universo_sem_ano: str
     marcadores_educacao_superior: tuple[str, ...]
     variaveis_educacao_superior: tuple[str, ...]
+    marcadores_escolar: tuple[str, ...]
+    variaveis_escolar: tuple[str, ...]
     universo_educacao_superior: str
     universo_educacao_superior_sem_ano: str
     coletado_um_ano: str
@@ -453,7 +455,8 @@ def _formato(dados: dict) -> Formato:
 
 def _textos(dados: dict) -> Textos:
     r = _Leitor(dados, "textos")
-    listas = {"marcadores_educacao_superior", "variaveis_educacao_superior"}
+    listas = {"marcadores_educacao_superior", "variaveis_educacao_superior",
+              "marcadores_escolar", "variaveis_escolar"}
     resultado = Textos(**{campo: r.textos(campo, vazio=False) if campo in listas else r.texto(campo)
                           for campo in Textos.__dataclass_fields__})
     r.fim()

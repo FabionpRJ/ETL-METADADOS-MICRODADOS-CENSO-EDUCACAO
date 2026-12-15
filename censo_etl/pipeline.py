@@ -9,8 +9,10 @@ o que foi fornecido. O progresso vai para o logger `censo_etl` e, se dado,
 para o callback `progresso(fração, mensagem)`; os avisos também são
 devolvidos em `ResultadoExecucao.avisos`.
 
-A pesquisa — Censo Escolar ou da Educação Superior — é deduzida do nome e do
-conteúdo do dicionário quando `pesquisa` não vem, e a configuração é
+A pesquisa — Censo Escolar ou da Educação Superior — é identificada pelo
+conteúdo e pelo nome do dicionário quando nem `pesquisa` nem `identificacao`
+vêm (`leitores.material`), e decide o módulo que lê os PDFs
+(`leitores.pdf.despacho`). A configuração é
 recarregada para ela se for preciso (`configuracao.para_pesquisa`: o registro
 de tabelas e os textos da Educação Superior vêm de config/pesquisas/). A
 saída completa (D18) segue `dicionario.saida_completa` da configuração, salvo
@@ -48,7 +50,8 @@ from censo_etl.enriquecimento.casamento import (
 from censo_etl.enriquecimento.valores_especiais import IMPUTACAO, parece_sentinela, separar_codigos_especiais
 from censo_etl.erros import EntradaInvalida, ProcessamentoCancelado
 from censo_etl.insumos.pacote import localizar_questionarios
-from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos, ler_dicionario
+from censo_etl.leitores.dicionario import ler_dicionario
+from censo_etl.leitores.material import Identificacao, identificar_material
 from censo_etl.leitores.pdf.comum.leitor import LeitorQuestionarios
 from censo_etl.leitores.pdf.contrato import FontesCaderno, TratadorMaterial
 from censo_etl.leitores.pdf.despacho import tratador_para
@@ -91,6 +94,7 @@ class ResultadoExecucao:
     """O que `gerar_metadados` devolve: caminhos gravados, tabelas e avisos."""
     ano: str | None
     pesquisa: str = "escolar"                 # edicao.ESCOLAR ou edicao.EDUCACAO_SUPERIOR
+    identificacao: Identificacao | None = None   # como a pesquisa foi identificada
     saida_completa: bool = False              # D18: tudo o que o dicionário traz foi gravado
     jsons: list[Path] = field(default_factory=list)
     censo_html: Path | None = None
@@ -111,6 +115,7 @@ def gerar_metadados(
     *,
     ano: str | None = None,
     pesquisa: str | None = None,
+    identificacao: Identificacao | None = None,
     tabelas_alvo: list[str] | None = None,
     gerar_html: bool = True,
     incluir_questionarios: bool = True,
@@ -121,8 +126,10 @@ def gerar_metadados(
 ) -> ResultadoExecucao:
     """Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
 
-    `pesquisa` (`edicao.PESQUISAS`; None = deduzida do nome e do conteúdo do
-    dicionário) decide o registro de tabelas, os textos e var_universe.
+    `pesquisa` (`edicao.PESQUISAS`) força o material; `identificacao`, se quem
+    chama já identificou (`leitores.material.identificar_material`), é usada
+    como veio; sem as duas, o material é identificado aqui. A pesquisa decide
+    o registro de tabelas, os textos, var_universe e o módulo dos PDFs.
 
     `saida_completa` (None = `dicionario.saida_completa` da configuração, que
     o perfil da Educação Superior liga) grava tudo o que o dicionário traz (D18).
@@ -132,13 +139,16 @@ def gerar_metadados(
     levanta `ProcessamentoCancelado`.
     """
     etapas = _Etapas(progresso, cancelar)
-    cfg = _configuracao_da_pesquisa(configuracao, caminho_dicionario, pesquisa)
+    ident = _identificar(configuracao, caminho_dicionario, pesquisa, identificacao)
+    cfg = _configuracao_da_pesquisa(configuracao, ident.pesquisa)
     with configuracao_ativa(cfg), _coletar_avisos() as avisos:
+        _registrar_material(ident)
         completa = cfg.dicionario.saida_completa if saida_completa is None else saida_completa
         resultado = _executar(caminho_dicionario, pasta_saida, pasta_questionarios,
                               caminho_caderno, ano, cfg.pesquisa, completa, tabelas_alvo, gerar_html,
                               incluir_questionarios, cfg, etapas)
     resultado.avisos = avisos
+    resultado.identificacao = ident
     resultado.configuracao = cfg.origens
     resultado.configuracao_usada = cfg
     etapas.avancar(1.0, "Concluído")
@@ -150,16 +160,29 @@ def configuracao_ativa(cfg: Configuracao | None):
     return configuracao.usar(cfg)
 
 
-def _configuracao_da_pesquisa(cfg: Configuracao | None, caminho_dicionario: Path,
-                              pesquisa: str | None) -> Configuracao:
-    """`cfg` (ou a ativa) recarregada para a pesquisa pedida ou deduzida do dicionário."""
-    base = cfg or configuracao.ativa()
-    if pesquisa is None:
-        with configuracao.usar(base):
-            pesquisa = detectar_pesquisa_dos_insumos(caminho_dicionario)
-    elif pesquisa not in PESQUISAS:
+def _identificar(cfg: Configuracao | None, caminho_dicionario: Path, pesquisa: str | None,
+                 identificacao: Identificacao | None) -> Identificacao:
+    """A identificação dada, a forçada por `pesquisa` ou a deduzida do dicionário."""
+    if identificacao is not None:
+        if pesquisa is not None and pesquisa != identificacao.pesquisa:
+            raise EntradaInvalida(f"pesquisa={pesquisa!r} contradiz a identificação dada "
+                                  f"({identificacao.pesquisa!r}).")
+        return identificacao
+    if pesquisa is not None and pesquisa not in PESQUISAS:
         raise EntradaInvalida(f"Pesquisa desconhecida: {pesquisa!r} (use {', '.join(PESQUISAS)}).")
-    return configuracao.para_pesquisa(base, pesquisa)
+    with configuracao.usar(cfg or configuracao.ativa()):
+        return identificar_material(caminho_dicionario, forcada=pesquisa)
+
+
+def _configuracao_da_pesquisa(cfg: Configuracao | None, pesquisa: str) -> Configuracao:
+    """`cfg` (ou a ativa) recarregada para a pesquisa."""
+    return configuracao.para_pesquisa(cfg or configuracao.ativa(), pesquisa)
+
+
+def _registrar_material(ident: Identificacao) -> None:
+    log.info(ident.descricao())
+    if ident.aviso:
+        log.warning(ident.aviso)
 
 
 class _Etapas:

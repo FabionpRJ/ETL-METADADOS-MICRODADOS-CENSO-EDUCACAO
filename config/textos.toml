@@ -16,6 +16,11 @@ marcadores_educacao_superior = ["educacao superior", "censup"]
 # Se o nome não diz, o conteúdo decide: um dicionário com alguma destas
 # variáveis é do Censo da Educação Superior.
 variaveis_educacao_superior = ["CO_IES"]
+# Censo Escolar, pelos mesmos dois sinais. O conteúdo do dicionário vale mais
+# que o nome; sem nenhum sinal, o material é tratado como Censo Escolar, com
+# aviso (docs/decisoes.md D19).
+marcadores_escolar = ["censo escolar", "educacao basica"]
+variaveis_escolar = ["CO_ENTIDADE"]
 universo_educacao_superior = "Instituição de Educação Superior (IES), pública ou privada, declarada em {ano}"
 universo_educacao_superior_sem_ano = "Instituição de Educação Superior (IES), pública ou privada, declarada no Censo da Educação Superior"
 

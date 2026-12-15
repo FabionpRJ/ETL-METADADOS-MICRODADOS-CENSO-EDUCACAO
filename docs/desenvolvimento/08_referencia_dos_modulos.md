@@ -594,8 +594,41 @@ Público:
 - `abas_do_dicionario(fonte) -> list[AbaDescoberta] | None` — `descobrir_abas` sobre caminho, `bytes` ou file-like. Ilegível → None.
 - `tabelas_em_ordem(abas: list[AbaDescoberta]) -> list[AbaDescoberta]` — Só as abas que são tabela, na ordem de `ler_dicionario`.
 - `pesquisa_do_dicionario(fonte) -> str` — `EDUCACAO_SUPERIOR` se o dicionário tem uma variável de `textos.variaveis_educacao_superior` (ex.: CO_IES); senão `ESCOLAR`. Para quando o nome do arquivo não diz a pesquisa. Ilegível → `ESCOLAR`.
-- `detectar_pesquisa_dos_insumos(dicionario, nomes=()) -> str` — A pesquisa pelos nomes (do dicionário, se for caminho, e de `nomes`) e, se eles não disserem que é a Educação Superior, pelo conteúdo do dicionário.
+- `detectar_pesquisa_dos_insumos(dicionario, nomes=()) -> str` — A pesquisa do material: `leitores.material.identificar_material` (o conteúdo do dicionário vale mais que os nomes; ver docs/decisoes.md D19).
 - `tabelas_do_dicionario(fonte) -> list[str]` — Chaves das tabelas do dicionário, na ordem de `ler_dicionario`. Ilegível → [].
+
+### [`censo_etl/leitores/material.py`](../../censo_etl/leitores/material.py)
+
+Identificação do tipo de material: Censo Escolar ou Censo da Educação Superior.
+
+    identificacao = identificar_material(dicionario, nomes, forcada=None)
+    identificacao.pesquisa      # edicao.ESCOLAR | edicao.EDUCACAO_SUPERIOR
+    identificacao.descricao()   # "Material identificado: Censo Escolar (pelo conteúdo do dicionário)"
+
+Sinais, do mais forte para o mais fraco:
+
+1. **forçada** — `--pesquisa` na CLI ou `pesquisa=` na API: vence tudo;
+2. **conteúdo do dicionário** — variáveis que só existem num dos censos
+   (`textos.variaveis_educacao_superior`, `textos.variaveis_escolar`);
+   decide quando só um lado aparece;
+3. **nomes** — do dicionário, do zip e dos PDFs
+   (`textos.marcadores_educacao_superior`, `textos.marcadores_escolar`);
+4. **nada decidiu** — Censo Escolar, como sempre foi, mas com aviso.
+
+Quando conteúdo e nome discordam, vence o conteúdo, com aviso que cita os dois.
+
+O que este módulo NÃO faz: registrar nada no log nem escolher o módulo de PDF
+(quem chama mostra `descricao()`/`aviso`; o módulo vem de `pdf.despacho`,
+de onde também vem o nome do censo).
+
+Público:
+
+- classe `Identificacao` — Qual censo publicou o material, por qual sinal e o que avisar.
+  - `nome(self) -> str` — Nome do censo, o mesmo do módulo de PDF que trata o material.
+  - `descricao(self) -> str` — Frase informativa para a tela e o log.
+- `pesquisas_no_conteudo(fonte) -> dict[str, str]` — `{pesquisa: variável que a denunciou}` achadas no dicionário (caminho ou bytes). Ilegível → {}.
+- `pesquisas_nos_nomes(nomes) -> set[str]` — Pesquisas cujos marcadores aparecem em algum dos nomes (só o nome do arquivo).
+- `identificar_material(dicionario, nomes=(), forcada: str | None=None) -> Identificacao` — Qual censo publicou o material (ver a docstring do módulo).
 
 ### [`censo_etl/leitores/pdf/__init__.py`](../../censo_etl/leitores/pdf/__init__.py)
 
@@ -782,8 +815,10 @@ o que foi fornecido. O progresso vai para o logger `censo_etl` e, se dado,
 para o callback `progresso(fração, mensagem)`; os avisos também são
 devolvidos em `ResultadoExecucao.avisos`.
 
-A pesquisa — Censo Escolar ou da Educação Superior — é deduzida do nome e do
-conteúdo do dicionário quando `pesquisa` não vem, e a configuração é
+A pesquisa — Censo Escolar ou da Educação Superior — é identificada pelo
+conteúdo e pelo nome do dicionário quando nem `pesquisa` nem `identificacao`
+vêm (`leitores.material`), e decide o módulo que lê os PDFs
+(`leitores.pdf.despacho`). A configuração é
 recarregada para ela se for preciso (`configuracao.para_pesquisa`: o registro
 de tabelas e os textos da Educação Superior vêm de config/pesquisas/). A
 saída completa (D18) segue `dicionario.saida_completa` da configuração, salvo
@@ -798,7 +833,7 @@ Público:
 
 - classe `ResultadoTabela` — Resumo e dados em memória de uma tabela processada.
 - classe `ResultadoExecucao` — O que `gerar_metadados` devolve: caminhos gravados, tabelas e avisos.
-- `gerar_metadados(caminho_dicionario: Path, pasta_saida: Path, pasta_questionarios: Path | None=None, caminho_caderno: Path | None=None, *, ano: str | None=None, pesquisa: str | None=None, tabelas_alvo: list[str] | None=None, gerar_html: bool=True, incluir_questionarios: bool=True, saida_completa: bool | None=None, configuracao: Configuracao | None=None, progresso: Progresso | None=None, cancelar: Cancelar | None=None) -> ResultadoExecucao` — Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
+- `gerar_metadados(caminho_dicionario: Path, pasta_saida: Path, pasta_questionarios: Path | None=None, caminho_caderno: Path | None=None, *, ano: str | None=None, pesquisa: str | None=None, identificacao: Identificacao | None=None, tabelas_alvo: list[str] | None=None, gerar_html: bool=True, incluir_questionarios: bool=True, saida_completa: bool | None=None, configuracao: Configuracao | None=None, progresso: Progresso | None=None, cancelar: Cancelar | None=None) -> ResultadoExecucao` — Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
 - `configuracao_ativa(cfg: Configuracao | None)` — Contexto que ativa `cfg` (ou não muda nada, se None).
 - `enriquecer(tabela: TabelaDicionario, questoes: list[str], caderno: dict[str, dict], conceitos: dict[str, dict]) -> tuple[dict[str, EnriquecimentoVariavel], dict[str, float]]` — Enriquecimento de cada variável e a pontuação da questão casada.
 - `linhas_do_relatorio(tabela: TabelaDicionario, enriquecimento: dict[str, EnriquecimentoVariavel], pontos_questao: dict[str, float], revisao: dict[str, str] | None=None) -> list[LinhaRelatorio]` — Uma linha por variável. `revisao` ({variável: resumo}) preenche a coluna de revisão manual, que só existe quando houve revisão.
