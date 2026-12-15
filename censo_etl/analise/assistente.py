@@ -14,6 +14,7 @@ Pendências que o assistente reconhece:
 | questionario      | PDF de questionário sem tabela nesta edição,   | ignorar, questionário da tabela X       |
 |                   | ou PDF que o nome não classifica               |                                         |
 | caderno           | nenhum PDF se diz Caderno de Conceitos         | nenhum, o PDF X é o Caderno             |
+|                   | (só no material que publica Caderno)           |                                         |
 | coluna            | coluna do dicionário lida pela posição         | aceitar o cabeçalho, manter             |
 | categoria         | categoria em notação nova ("1 = Sim")          | aceitar a notação, manter como nota     |
 | tipo              | tipo fora de Num/Char/Data                     | equivale a Num/Char/Data, manter        |
@@ -22,6 +23,10 @@ Pendências que o assistente reconhece:
 A sugestão de cada pendência é conservadora: quando a escolha é decisão de
 conteúdo (ligar um questionário a outra tabela, dizer que um código é
 imputação), a sugestão é não mudar nada.
+
+O módulo que lê os PDFs (Censo Escolar ou Educação Superior) não é pendência:
+segue o material identificado (`leitores/material`, `leitores/pdf/despacho`).
+Layout novo de PDF é código, no módulo do material (`leitores/pdf/<material>/`).
 
 Não grava nada: devolve o texto do perfil.
 """
@@ -57,6 +62,7 @@ from censo_etl.insumos.pacote import (
     primeira_linha_zip,
 )
 from censo_etl.leitores.dicionario import AbaDescoberta, abas_do_dicionario, ler_dicionario
+from censo_etl.leitores.pdf.despacho import tratador_para
 from censo_etl.texto import normalizar
 
 MANTER = "manter"
@@ -245,7 +251,8 @@ def _questionarios(diag: DiagnosticoEdicao, legivel: dict[str, str], pdfs: list[
 
 
 def _caderno(diag: DiagnosticoEdicao, legivel: dict[str, str], pdfs: list[str], achados) -> None:
-    if achados.caderno:
+    # Material sem Caderno (Educação Superior): não há o que procurar.
+    if achados.caderno or not tratador_para(configuracao.ativa().pesquisa).tem_caderno:
         return
     questionarios = set(achados.questionarios)
     candidatos = [p for p in pdfs if p not in questionarios and not nome_nao_e_caderno(Path(p).name)]

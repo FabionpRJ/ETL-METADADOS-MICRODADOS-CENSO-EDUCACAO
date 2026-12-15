@@ -47,6 +47,7 @@ Pendências que o assistente reconhece:
 | questionario      | PDF de questionário sem tabela nesta edição,   | ignorar, questionário da tabela X       |
 |                   | ou PDF que o nome não classifica               |                                         |
 | caderno           | nenhum PDF se diz Caderno de Conceitos         | nenhum, o PDF X é o Caderno             |
+|                   | (só no material que publica Caderno)           |                                         |
 | coluna            | coluna do dicionário lida pela posição         | aceitar o cabeçalho, manter             |
 | categoria         | categoria em notação nova ("1 = Sim")          | aceitar a notação, manter como nota     |
 | tipo              | tipo fora de Num/Char/Data                     | equivale a Num/Char/Data, manter        |
@@ -55,6 +56,10 @@ Pendências que o assistente reconhece:
 A sugestão de cada pendência é conservadora: quando a escolha é decisão de
 conteúdo (ligar um questionário a outra tabela, dizer que um código é
 imputação), a sugestão é não mudar nada.
+
+O módulo que lê os PDFs (Censo Escolar ou Educação Superior) não é pendência:
+segue o material identificado (`leitores/material`, `leitores/pdf/despacho`).
+Layout novo de PDF é código, no módulo do material (`leitores/pdf/<material>/`).
 
 Não grava nada: devolve o texto do perfil.
 
@@ -190,9 +195,12 @@ Linha de comando.
 
 `--perfil` aplica um perfil de edição (o arquivo que o Assistente de nova
 edição gera) por cima da configuração padrão e de `config/edicoes/<ano>.toml`.
-A pesquisa (Censo Escolar ou da Educação Superior) sai do nome e do conteúdo
-do dicionário, ou de `--pesquisa`; a da Educação Superior aplica
+O material (Censo Escolar ou da Educação Superior) é identificado sozinho,
+pelo conteúdo do dicionário e, se ele não disser, pelos nomes; cada comando
+mostra "Material identificado: …". Ele escolhe o módulo que lê os PDFs
+(`leitores/pdf/ceb` ou `leitores/pdf/ces`) e, na Educação Superior, aplica
 `config/pesquisas/educacao_superior.toml` antes do perfil da edição.
+`--pesquisa` só serve para forçar quando a identificação falhar.
 
 Os scripts da raiz do ETL_1.0 (gerar_json_metadata_editor.py, criar_sav_vazio.py,
 popular_sav.py) continuam aqui, com os mesmos argumentos.
@@ -1022,7 +1030,7 @@ Público:
 
 - classe `ResultadoApp` — O que sobrevive ao rerun depois de processar.
 - `assinatura(uploads: list, opcoes: tuple) -> tuple` — Identidade de uma execução (arquivos enviados + opções).
-- `avisos_de_lacunas(ano: str | None, tem_caderno: bool, tem_questionarios: bool) -> list[str]` — Lacunas que ficam na tela junto do download, para ninguém tomar o resultado por completo.
+- `avisos_de_lacunas(ano: str | None, tem_caderno: bool, tem_questionarios: bool, pesquisa: str=ESCOLAR) -> list[str]` — Lacunas que ficam na tela junto do download, para ninguém tomar o resultado por completo. A falta do Caderno só é lacuna no material que publica um (`pdf.despacho`: o Censo da Educação Superior não publica).
 - `artefatos(resultado: ResultadoExecucao) -> dict[str, bytes]` — `{nome no zip: bytes}`: `json/*.json`, censo.html e relatório. Caches ficam de fora.
 - `zip_de(arquivos: dict[str, bytes]) -> bytes` — Zip em memória dos `{nome no zip: bytes}`, na ordem dada.
 - `empacotar(resultado: ResultadoExecucao) -> bytes` — Zip de download: `json/*.json`, censo.html e relatório. Caches ficam de fora.
@@ -1068,7 +1076,7 @@ Peças de interface reutilizadas pelas telas.
 Público:
 
 - `mostrar_reconhecimento(rec: Reconhecimento, *, expandido: bool | None=None) -> None` — O que o pacote trouxe, o que cada coisa virou e o que ficou de fora.
-- `painel_cobertura(tem_caderno: bool, tem_questionarios: bool) -> None` — Antes de processar: quais campos a seleção atual preenche.
+- `painel_cobertura(tem_caderno: bool, tem_questionarios: bool, *, material_tem_caderno: bool=True, material: str='Censo Escolar') -> None` — Antes de processar: quais campos a seleção atual preenche. Sem Caderno no material (`material_tem_caderno` falso), os campos dele não se aplicam.
 - classe `JanelaLog` — Mostra as últimas `LOG_MAX` linhas do log numa caixa de código.
 - `baixar(rotulo: str, dados: bytes, nome: str, *, chave: str | None=None, primario: bool=False, icone: str | None=None) -> None` — Botão de download que não reexecuta o script (`on_click="ignore"`).
 
@@ -1142,7 +1150,8 @@ Público:
 - classe `Entradas` — O que a sessão traz, já conferido, em qualquer dos dois modos.
 - `preparar(s: Sessao) -> Entradas | None` — Entradas da sessão; None sem dicionário. Zip ilegível ou sem dicionário → EntradaInvalida.
 - `ano_previsto(entradas: Entradas) -> str | None` — Ano pela cascata do 1.0, só pelos nomes (o processamento confirma).
-- `pesquisa_prevista(entradas: Entradas) -> str` — Censo Escolar ou da Educação Superior: pelos nomes e, se eles não disserem, pelo conteúdo do dicionário (memorizado).
+- `identificacao_prevista(entradas: Entradas) -> Identificacao` — Qual censo publicou o material (`leitores.material`: conteúdo do dicionário, depois os nomes), memorizado. Só informa: nada pede ao usuário.
+- `pesquisa_prevista(entradas: Entradas) -> str` — A pesquisa de `identificacao_prevista`.
 - `configuracao_da_sessao(s: Sessao, ano: str | None, pesquisa: str=ESCOLAR) -> configuracao.Configuracao` — Padrão + perfil da `pesquisa` + `config/edicoes/<ano>.toml` + o perfil enviado (ou vindo do assistente).
 - `abas(entradas: Entradas, cfg: configuracao.Configuracao) -> list[AbaDescoberta]` — Abas descobertas no dicionário, com a configuração `cfg` (memorizado).
 - `reconhecimento(s: Sessao, entradas: Entradas, cfg: configuracao.Configuracao) -> Reconhecimento | None` — Relatório de reconhecimento das entradas, com a configuração `cfg` (memorizado).

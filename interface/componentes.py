@@ -57,16 +57,22 @@ def mostrar_reconhecimento(rec: Reconhecimento, *, expandido: bool | None = None
             st.caption(nota)
 
 
-def painel_cobertura(tem_caderno: bool, tem_questionarios: bool) -> None:
-    """Antes de processar: quais campos a seleção atual preenche."""
+def painel_cobertura(tem_caderno: bool, tem_questionarios: bool, *, material_tem_caderno: bool = True,
+                     material: str = "Censo Escolar") -> None:
+    """Antes de processar: quais campos a seleção atual preenche. Sem Caderno no
+    material (`material_tem_caderno` falso), os campos dele não se aplicam."""
     def item(ok: bool, texto: str, fonte: str) -> str:
         return f"- {'✅' if ok else '❌'} {texto} — *{fonte}*" + ("" if ok else " — **ficará vazio**")
 
+    caderno = (item(tem_caderno, "conceitos e definições (`var_concept`)", "Caderno de Conceitos")
+               if material_tem_caderno else
+               f"- ➖ conceitos e definições (`var_concept`) — *não se aplica: o {material} não publica "
+               "Caderno de Conceitos*")
     with st.container(border=True):
         st.markdown("**Cobertura de metadados com a seleção atual**")
         st.markdown("\n".join([
             item(True, "nomes, tipos, rótulos e categorias", "dicionário"),
-            item(tem_caderno, "conceitos e definições (`var_concept`)", "Caderno de Conceitos"),
+            caderno,
             item(tem_questionarios, "perguntas literais (`var_qstn_qstnlit`)", "questionários"),
         ]))
         st.caption("`case_count` sai **0** em todos os JSONs: o ETL não lê os microdados e portanto "

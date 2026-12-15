@@ -40,7 +40,7 @@ from censo_etl.texto import sem_acento
 
 FORCADA, CONTEUDO, NOME, PADRAO = "forcada", "conteudo", "nome", "padrao"
 _ORIGEM = {FORCADA: "informado na execução", CONTEUDO: "pelo conteúdo do dicionário",
-           NOME: "pelo nome dos arquivos", PADRAO: "não identificado; tratado como Censo Escolar"}
+           NOME: "pelo nome dos arquivos"}
 
 FALHA = ("Não foi possível identificar se o material é do Censo Escolar ou do Censo da Educação "
          "Superior (o dicionário não tem {variaveis} e os nomes dos arquivos não dizem); ele foi "
@@ -64,7 +64,7 @@ class Identificacao:
     def descricao(self) -> str:
         """Frase informativa para a tela e o log."""
         if self.origem == PADRAO:
-            return f"Material não identificado: {_ORIGEM[PADRAO]}"
+            return f"Material não identificado: tratado como {self.nome}"
         return f"Material identificado: {self.nome} ({_ORIGEM[self.origem]})"
 
 

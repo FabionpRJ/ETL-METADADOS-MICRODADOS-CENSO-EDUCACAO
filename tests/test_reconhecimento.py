@@ -177,3 +177,18 @@ def test_conferencia_pulada_sem_csv_ou_sem_correspondente():
     assert so_um.alertas == []
     assert so_um.notas == ["Tabela de Turma: nenhum CSV do pacote corresponde a esta tabela; a conferência "
                            "com os dados não foi feita."]
+
+
+def test_material_sem_caderno_nao_alerta_a_falta_dele():
+    """Na Educação Superior (sem Caderno) a falta dele é informação, não alerta (D19)."""
+    from censo_etl import configuracao
+
+    nomes = ["dicionario_dados_educacao_superior.xlsx", "Anexos/ANEXO II - MÓDULO CURSO 2025.pdf",
+             "leia-me/Leia_me.pdf"]
+    with configuracao.usar(configuracao.padrao_da_pesquisa("educacao_superior")):
+        r = reconhecer_nomes(nomes, lambda nome: None)
+    assert not any("Caderno" in a for a in r.alertas)
+    assert any("não publica Caderno de Conceitos" in n for n in r.notas)
+    assert [i.nome for i in r.itens if i.tipo == QUESTIONARIO] == ["Anexos/ANEXO II - MÓDULO CURSO 2025.pdf"]
+    # No Censo Escolar, a mesma falta continua alerta.
+    assert any("Caderno de Conceitos" in a for a in reconhecer_nomes(nomes, lambda nome: None).alertas)

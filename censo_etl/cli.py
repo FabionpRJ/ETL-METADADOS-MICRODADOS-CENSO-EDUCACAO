@@ -12,9 +12,12 @@
 
 `--perfil` aplica um perfil de edição (o arquivo que o Assistente de nova
 edição gera) por cima da configuração padrão e de `config/edicoes/<ano>.toml`.
-A pesquisa (Censo Escolar ou da Educação Superior) sai do nome e do conteúdo
-do dicionário, ou de `--pesquisa`; a da Educação Superior aplica
+O material (Censo Escolar ou da Educação Superior) é identificado sozinho,
+pelo conteúdo do dicionário e, se ele não disser, pelos nomes; cada comando
+mostra "Material identificado: …". Ele escolhe o módulo que lê os PDFs
+(`leitores/pdf/ceb` ou `leitores/pdf/ces`) e, na Educação Superior, aplica
 `config/pesquisas/educacao_superior.toml` antes do perfil da edição.
+`--pesquisa` só serve para forçar quando a identificação falhar.
 
 Os scripts da raiz do ETL_1.0 (gerar_json_metadata_editor.py, criar_sav_vazio.py,
 popular_sav.py) continuam aqui, com os mesmos argumentos.
@@ -32,7 +35,6 @@ from censo_etl.dominio.edicao import (
     PESQUISAS,
     detectar_ano_censo,
     detectar_ano_em_cascata,
-    detectar_pesquisa,
 )
 from censo_etl.erros import EntradaInvalida
 from censo_etl.insumos.pacote import classificar_nomes
@@ -55,18 +57,25 @@ def _configuracao(args: argparse.Namespace, ano: str | None, pesquisa: str = ESC
     return configuracao.carregar(ano=ano, perfis=perfis, pesquisa=pesquisa)
 
 
-def _pesquisa_do_pacote(caminho: Path) -> str:
-    """Pesquisa de um zip ou pasta: pelos nomes e, se eles não disserem, pelo dicionário de dentro."""
+def _material_do_pacote(caminho: Path):
+    """Identificação do material de um zip ou pasta (`leitores.material`): pelo
+    dicionário de dentro e pelos nomes; sem dicionário, só pelos nomes."""
     from censo_etl.insumos.pacote import inspecionar_zip, ler_membro_zip, localizar_insumos
-    from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos
+    from censo_etl.leitores.material import identificar_material
 
     if caminho.is_dir():
         if dicionario := localizar_insumos(caminho).dicionario:
-            return detectar_pesquisa_dos_insumos(dicionario, [caminho])
+            return identificar_material(dicionario, [caminho])
     elif caminho.is_file() and (info := inspecionar_zip(caminho)) and info.dicionario:
         if dados := ler_membro_zip(caminho, info.dicionario):
-            return detectar_pesquisa_dos_insumos(dados, [caminho, info.dicionario])
-    return detectar_pesquisa([caminho])
+            return identificar_material(dados, [caminho, info.dicionario])
+    return identificar_material(b"", [caminho])
+
+
+def _mostrar_material(identificacao) -> None:
+    print(identificacao.descricao())
+    if identificacao.aviso:
+        print(f"[aviso] {identificacao.aviso}")
 
 
 def _gerar(args: argparse.Namespace) -> int:
@@ -84,7 +93,7 @@ def _gerar(args: argparse.Namespace) -> int:
 
     # O módulo que lê os PDFs segue o material; --pesquisa só para forçar.
     identificacao = identificar_material(dicionario, [caderno], forcada=args.pesquisa)
-    print(identificacao.descricao())
+    _mostrar_material(identificacao)
     cfg = _configuracao(args, ano, identificacao.pesquisa)
     for origem in cfg.origens[1:]:
         print(f"Perfil aplicado: {origem}")
@@ -106,7 +115,9 @@ def _reconhecimento(args: argparse.Namespace):
     caminho = Path(args.pacote)
     # O ano (que escolhe o perfil da edição) sai só do nome, como no relatório.
     ano = detectar_ano_censo(nomes_extra=[caminho])
-    cfg = _configuracao(args, ano, _pesquisa_do_pacote(caminho))
+    identificacao = _material_do_pacote(caminho)
+    _mostrar_material(identificacao)
+    cfg = _configuracao(args, ano, identificacao.pesquisa)
     with configuracao.usar(cfg):
         if caminho.is_dir():
             return reconhecer_pasta(caminho), cfg
@@ -131,7 +142,9 @@ def _assistente(args: argparse.Namespace) -> int:
 
     caminho = Path(args.pacote)
     ano = detectar_ano_censo(nomes_extra=[caminho])
-    with configuracao.usar(_configuracao(args, ano, _pesquisa_do_pacote(caminho))):
+    identificacao = _material_do_pacote(caminho)
+    _mostrar_material(identificacao)
+    with configuracao.usar(_configuracao(args, ano, identificacao.pesquisa)):
         diagnostico = diagnosticar_pacote(caminho)
     print(diagnostico.como_texto())
     if not diagnostico.pendencias:
@@ -244,8 +257,9 @@ def criar_parser() -> argparse.ArgumentParser:
     p.add_argument("caderno", nargs="?", help="Caderno de Conceitos PDF (padrão: o do diretório atual)")
     p.add_argument("--ano", help="Ano da edição (padrão: detectado pelos nomes dos insumos)")
     p.add_argument("--pesquisa", choices=PESQUISAS,
-                   help="Censo Escolar ou da Educação Superior; muda o registro de tabelas, os "
-                        "textos e var_universe (padrão: detectado pelo nome e pelo conteúdo do dicionário)")
+                   help="Força o material quando a identificação automática falhar (padrão: "
+                        "identificado pelo conteúdo do dicionário e pelos nomes). Muda o módulo que lê "
+                        "os PDFs, o registro de tabelas, os textos e var_universe")
     p.add_argument("--completo", action="store_true",
                    help="Grava tudo o que o dicionário traz (notas da Categoria, destaques da legenda, "
                         "anos exatos, rodapé da aba). Sempre ligado na Educação Superior; no Censo "

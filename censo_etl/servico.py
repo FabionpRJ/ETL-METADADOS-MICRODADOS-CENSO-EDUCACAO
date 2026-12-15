@@ -9,9 +9,10 @@ import io
 import zipfile
 from dataclasses import dataclass, field
 
-from censo_etl.configuracao import ConfiguracaoInvalida
+from censo_etl.configuracao import ESCOLAR, ConfiguracaoInvalida
 from censo_etl.dominio.edicao import prefixo_edicao
 from censo_etl.erros import EntradaInvalida, ProcessamentoCancelado
+from censo_etl.leitores.pdf.despacho import tratador_para
 from censo_etl.pipeline import ResultadoExecucao
 
 NOME_PACOTE = "censo_escolar_metadados.zip"
@@ -47,16 +48,18 @@ def assinatura(uploads: list, opcoes: tuple) -> tuple:
     return tuple(sorted((u.name, u.size) for u in uploads if u is not None)), opcoes
 
 
-def avisos_de_lacunas(ano: str | None, tem_caderno: bool, tem_questionarios: bool) -> list[str]:
+def avisos_de_lacunas(ano: str | None, tem_caderno: bool, tem_questionarios: bool,
+                      pesquisa: str = ESCOLAR) -> list[str]:
     """Lacunas que ficam na tela junto do download, para ninguém tomar o
-    resultado por completo."""
+    resultado por completo. A falta do Caderno só é lacuna no material que
+    publica um (`pdf.despacho`: o Censo da Educação Superior não publica)."""
     avisos = []
     if not ano:
         avisos.append(
             "Ano da edição não determinado (nenhum insumo traz o ano no nome) — os arquivos "
             f"saíram como `{prefixo_edicao(None)}microdados_tabela_*`. Renomeie o dicionário "
             "incluindo o ano para corrigir.")
-    if not tem_caderno:
+    if not tem_caderno and tratador_para(pesquisa).tem_caderno:
         avisos.append("Caderno de Conceitos ausente — `var_concept` ficou vazio.")
     if not tem_questionarios:
         avisos.append("Questionários ausentes — `var_qstn_qstnlit` ficou vazio.")
@@ -132,9 +135,9 @@ def texto_estimativa(tem_caderno: bool, tem_questionarios: bool) -> str:
 
 def resumo_para_copiar(r: ResultadoApp, ano: str | None, tabelas: list[str]) -> str:
     """Texto pronto para colar num e-mail ou chamado."""
-    superior = r.resultado is not None and r.resultado.pesquisa == "educacao_superior"
+    material = tratador_para(r.resultado.pesquisa if r.resultado else ESCOLAR).nome
     linhas = [
-        f"Processamento do ETL do {'Censo da Educação Superior' if superior else 'Censo Escolar'} "
+        f"Processamento do ETL do {material} "
         "(metadados para o Metadata Editor)",
         f"Edição: {ano or 'não determinada'}",
         f"Tabelas: {', '.join(tabelas)}",
