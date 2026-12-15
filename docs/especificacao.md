@@ -250,8 +250,8 @@ Duas leituras do mesmo PDF, cada uma com seu cache (§8):
 
 | Leitura | Módulo | Estrutura | Alimenta |
 |---|---|---|---|
-| por seção | `leitores/pdf/caderno_secoes.py` | blocos CONCEITOS/ORIENTAÇÕES das seções escola, turma, pessoa física | `var_txt`, `var_qstn_ivuinstr` |
-| por conceito | `leitores/pdf/caderno_conceitos.py` + `caderno_quadros.py` | conceitos com seção, definição, categorias e destaques (pela tipografia); 6 quadros de referência | `censo.html`, `var_concept` |
+| por seção | `leitores/pdf/ceb/caderno_secoes.py` | blocos CONCEITOS/ORIENTAÇÕES das seções escola, turma, pessoa física | `var_txt`, `var_qstn_ivuinstr` |
+| por conceito | `leitores/pdf/ceb/caderno_conceitos.py` + `caderno_quadros.py` | conceitos com seção, definição, categorias e destaques (pela tipografia); 6 quadros de referência | `censo.html`, `var_concept` |
 
 Cada tabela casa com as seções do Caderno que lhe correspondem (escola →
 escola; matrícula, docente, gestor → pessoa física; turma, curso técnico →
@@ -259,7 +259,7 @@ turma). Falha na extração é graciosa: segue sem Caderno, com aviso.
 
 ### 6.2 Questionários
 
-`leitores/pdf/questionarios.py` devolve `[{"numero", "texto"}]`:
+`leitores/pdf/ceb/questionarios.py` devolve `[{"numero", "texto"}]`:
 
 - Questões numeradas (`1 - Nome completo`), descartando texto ilegível e linhas
   com várias questões mescladas.

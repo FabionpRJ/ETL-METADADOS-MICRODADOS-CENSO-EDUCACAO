@@ -181,7 +181,7 @@ vazios. Só a paridade pegou. Por isso o passo 3 é obrigatório.
 **Quando:** o Caderno é achado mas rende zero conceitos, ou um questionário
 rende zero questões ("nenhuma questão extraída").
 
-**Arquivos:** `censo_etl/leitores/pdf/` — `questionarios.py`,
+**Arquivos:** Censo Escolar em `censo_etl/leitores/pdf/ceb/` — `questionarios.py`,
 `caderno_secoes.py`, `caderno_conceitos.py`, `caderno_quadros.py`.
 
 **Passos:**
@@ -196,7 +196,7 @@ rende zero questões ("nenhuma questão extraída").
    print(localizar_insumos(Path('/tmp/pacote')))"
    python -c "
    from pathlib import Path
-   from censo_etl.leitores.pdf.questionarios import extrair_questionario
+   from censo_etl.leitores.pdf.ceb.questionarios import extrair_questionario
    q = extrair_questionario(Path('/tmp/pacote/questionarios/ceb2025_quest_turma.pdf')); print(len(q), q[:3])"
    ```
 

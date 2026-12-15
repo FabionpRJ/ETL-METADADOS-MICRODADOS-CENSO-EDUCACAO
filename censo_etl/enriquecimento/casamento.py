@@ -22,7 +22,7 @@ from functools import cache
 from censo_etl.configuracao import ativa
 from censo_etl.dominio.modelos import Variavel
 from censo_etl.dominio.tabelas import por_chave
-from censo_etl.leitores.pdf.questionarios import texto_garbled
+from censo_etl.leitores.pdf.comum.texto import texto_garbled
 from censo_etl.texto import normalizar, sem_acento, title_case
 
 log = logging.getLogger(__name__)

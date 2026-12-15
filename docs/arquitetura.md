@@ -56,8 +56,8 @@ flowchart LR
     end
     ZIP --> PACOTE[insumos.pacote<br/>classificar_nomes / extrair]
     PACOTE --> DIC[leitores.dicionario<br/>descobrir_abas / ler_aba]
-    PACOTE --> CAD[leitores.pdf.caderno_*<br/>seções, conceitos, quadros]
-    PACOTE --> QST[leitores.pdf.questionarios]
+    PACOTE --> CAD[leitores.pdf.ceb.caderno_*<br/>seções, conceitos, quadros]
+    PACOTE --> QST[leitores.pdf.ceb.questionarios]
     PERFIL --> CFG[configuracao.carregar<br/>padrão + edicoes/ano + perfil]
     CFG -. ativa .-> DIC
     CFG -. ativa .-> CAS

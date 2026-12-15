@@ -49,10 +49,10 @@ from censo_etl.enriquecimento.valores_especiais import IMPUTACAO, parece_sentine
 from censo_etl.erros import EntradaInvalida, ProcessamentoCancelado
 from censo_etl.insumos.pacote import localizar_questionarios
 from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos, ler_dicionario
-from censo_etl.leitores.pdf.caderno_conceitos import extrair_conceitos
-from censo_etl.leitores.pdf.caderno_quadros import extrair_quadros
-from censo_etl.leitores.pdf.caderno_secoes import extrair_secoes
-from censo_etl.leitores.pdf.questionarios import LeitorQuestionarios
+from censo_etl.leitores.pdf.ceb.caderno_conceitos import extrair_conceitos
+from censo_etl.leitores.pdf.ceb.caderno_quadros import extrair_quadros
+from censo_etl.leitores.pdf.ceb.caderno_secoes import extrair_secoes
+from censo_etl.leitores.pdf.ceb.questionarios import LeitorQuestionarios
 from censo_etl.saidas.censo_html import gerar_censo_html, montar_dicionario, montar_questionario
 from censo_etl.saidas.metadata_editor import EnriquecimentoVariavel, gravar_json
 from censo_etl.saidas.relatorio import LinhaRelatorio, gravar_relatorio

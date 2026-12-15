@@ -603,7 +603,21 @@ Extração dos PDFs do INEP (questionários e Caderno de Conceitos).
 
 Só extraem; o casamento com as variáveis fica em `censo_etl.casamento`.
 
-### [`censo_etl/leitores/pdf/caderno_conceitos.py`](../../censo_etl/leitores/pdf/caderno_conceitos.py)
+### [`censo_etl/leitores/pdf/ceb/__init__.py`](../../censo_etl/leitores/pdf/ceb/__init__.py)
+
+Módulo do Censo Escolar da Educação Básica (CEB): Caderno de Conceitos e questionários.
+
+Os leitores daqui são os do ETL_1.0 (paridade byte a byte):
+
+- `questionarios` — questões numeradas ("1 - Nome") e, no formulário de Turma,
+  rótulos por corpo de fonte;
+- `caderno_secoes` — blocos CONCEITOS/ORIENTAÇÕES por seção (escola, turma, pessoa física);
+- `caderno_conceitos` — conceitos pela tipografia, para o censo.html e var_concept;
+- `caderno_quadros` — os seis quadros de referência do anexo.
+
+Nada do Censo da Educação Superior entra aqui.
+
+### [`censo_etl/leitores/pdf/ceb/caderno_conceitos.py`](../../censo_etl/leitores/pdf/ceb/caderno_conceitos.py)
 
 Caderno de Conceitos estruturado por CONCEITO — fonte do censo.html e de `var_concept`.
 
@@ -619,7 +633,7 @@ Público:
 
 - `extrair_conceitos(caminho_pdf: Path) -> list[dict]` — Conceitos do Caderno (lidos pela tipografia), das páginas de conceitos até o 1º quadro.
 
-### [`censo_etl/leitores/pdf/caderno_quadros.py`](../../censo_etl/leitores/pdf/caderno_quadros.py)
+### [`censo_etl/leitores/pdf/ceb/caderno_quadros.py`](../../censo_etl/leitores/pdf/ceb/caderno_quadros.py)
 
 Quadros de referência do anexo do Caderno de Conceitos (tabelas do PDF).
 
@@ -634,7 +648,7 @@ Público:
 - classe `Quadro` — Um quadro de referência: cabeçalho que o localiza e leitor das linhas.
 - `extrair_quadros(caminho_pdf: Path) -> list[dict]` — Os seis quadros de referência do anexo do Caderno.
 
-### [`censo_etl/leitores/pdf/caderno_secoes.py`](../../censo_etl/leitores/pdf/caderno_secoes.py)
+### [`censo_etl/leitores/pdf/ceb/caderno_secoes.py`](../../censo_etl/leitores/pdf/ceb/caderno_secoes.py)
 
 Caderno de Conceitos em blocos por seção — fonte de `var_txt` e `var_qstn_ivuinstr`.
 
@@ -650,7 +664,7 @@ Público:
 
 - `extrair_secoes(caminho_pdf: Path) -> dict[str, dict[str, list]]` — Blocos CONCEITOS/ORIENTAÇÕES do Caderno, por seção (escola, turma, pessoa física).
 
-### [`censo_etl/leitores/pdf/questionarios.py`](../../censo_etl/leitores/pdf/questionarios.py)
+### [`censo_etl/leitores/pdf/ceb/questionarios.py`](../../censo_etl/leitores/pdf/ceb/questionarios.py)
 
 Questões dos questionários PDF: `[{"numero", "texto"}]`.
 
@@ -660,10 +674,23 @@ fonte maior que o das alternativas (`extrair_por_layout`).
 
 Público:
 
-- `texto_garbled(texto: str) -> bool` — Texto com letras duplicadas, típico de PDF mal renderizado.
 - `extrair_questionario(pdf_path: Path) -> list[dict]` — Questões numeradas; se não houver nenhuma, rótulos de campo por layout.
 - `extrair_por_layout(pdf_path: Path) -> list[dict]` — Rótulos de campo de um questionário NÃO numerado.
 - classe `LeitorQuestionarios` — Memoriza a extração por caminho: o PDF de Turma serve turma, curso_tecnico e o censo.html.
+
+### [`censo_etl/leitores/pdf/comum/__init__.py`](../../censo_etl/leitores/pdf/comum/__init__.py)
+
+O que é igual no tratamento dos PDFs de todos os tipos de material.
+
+### [`censo_etl/leitores/pdf/comum/texto.py`](../../censo_etl/leitores/pdf/comum/texto.py)
+
+Utilitários de texto extraído de PDF, iguais para todos os tipos de material.
+
+O que este módulo NÃO faz: abrir PDF nem saber de que censo ele é.
+
+Público:
+
+- `texto_garbled(texto: str) -> bool` — Texto com letras duplicadas, típico de PDF mal renderizado.
 
 ### [`censo_etl/logs.py`](../../censo_etl/logs.py)
 
