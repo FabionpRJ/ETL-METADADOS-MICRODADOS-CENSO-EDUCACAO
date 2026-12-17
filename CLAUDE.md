@@ -56,8 +56,9 @@ de paridade: `.referencia/saida/` (gerar com
 
 ## Armadilhas críticas (já custaram caro — ver docs/historico.md)
 
-1. **Paridade.** A saída (JSONs, relatório, censo.html) tem de ser idêntica,
-   byte a byte, à do ETL_1.0 com a configuração padrão. Qualquer diferença em
+1. **Paridade.** A saída (JSONs, relatório e o bloco app-data do censo.html,
+   sem a chave `meta`) tem de ser idêntica, byte a byte, à do ETL_1.0 com a
+   configuração padrão; o HTML em volta do app-data é livre (D20). Qualquer diferença em
    `pytest -m lento` é bug até prova em contrário — pergunte antes de aceitar.
    Diferença intencional nova: registre em `tests/comparacao.py` e em
    `docs/historico.md`.

@@ -807,8 +807,11 @@ CSV. O 2.0 manteve o comportamento e atacou esses três pontos.
   `censo.html` não mudam.
 - O relatório de casamento ganha a coluna `revisao` **só** quando há revisão
   manual.
+- (2026-12, §13) O `censo.html` tem template novo (D20): só o bloco app-data é
+  comparado, sem a chave nova `meta`.
 
-**O que não mudou de propósito.** O template do `censo.html` (D14), as
+**O que não mudou de propósito.** O template do `censo.html` (D14; revogada
+em 2026-12 por D20, ver §13), as
 versões fixadas das dependências (D16), as decisões D1–D11, o comando de
 execução (`streamlit run app.py`, D17), os argumentos da CLI e os atalhos da
 raiz.
@@ -988,3 +991,21 @@ Censo Escolar: 144 dos 272 casamentos ficam entre 0,50 e 0,59, com acertos e
 erros misturados. `insumos/pacote.eh_caderno_pelo_texto` continua procurando
 "censo escolar" na 1ª página (roda antes de o material ser conhecido;
 inofensivo para a Educação Superior, que não tem Caderno).
+
+
+## 13. `censo.html` modernizado: guia das duas pesquisas (2026-12)
+
+**Motivação.** O template do 1.0 (D14) foi escrito para o Censo Escolar de
+2025: o título dizia "Caderno de Conceitos — Censo Escolar 2025" em qualquer
+edição, a Educação Superior era atendida trocando frases por `replace` na
+gravação (`_TEXTOS_EDUCACAO_SUPERIOR`), as fontes vinham do Google (rede) e as
+notas de tabela da saída completa (D18) não tinham lugar na página. O dono do
+projeto autorizou revogar D14 ([decisoes.md](decisoes.md) D20).
+
+**Regra de paridade nova.** `tests/comparacao.py:comparar_app_data` compara
+só o bloco `<script id="app-data">`: o objeto (com a ordem das chaves) e os
+bytes, sem a chave `meta`, que é nova e muda a cada execução (data de
+geração). O HTML em volta não é mais comparado. As chaves `conceitos`,
+`quadros`, `questionarios` e `dicionario` continuam idênticas às do 1.0 com a
+configuração padrão.
+

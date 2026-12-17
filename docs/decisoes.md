@@ -160,6 +160,8 @@ sinônimo de tipo).
 
 ## D14. O `censo.html` continua com o template do 1.0
 
+> **Substituída por D20** (abaixo; 2026-12, com autorização do dono do projeto). Mantida aqui como registro.
+
 **Contexto.** O prompt do 2.0 permitia modernizar o template, desde que o
 bloco de dados ficasse idêntico.
 
@@ -234,10 +236,12 @@ Gestor).
    dicionário: só o dicionário da Educação Superior a tem, então a saída do
    Censo Escolar não muda.
 
-**Custo aceito.** O template do `censo.html` (D14) continua o do 1.0; na
+**Custo aceito.** ~~O template do `censo.html` (D14) continua o do 1.0; na
 Educação Superior os textos fixos que nomeiam o Censo Escolar são trocados
 na gravação, e as notas da tabela vão no bloco de dados sem lugar próprio na
-página. As duas linhas repetidas da Biblioteca (o INEP publica
+página.~~ Revisto por D20: os títulos e textos de cada pesquisa vêm da
+configuração (`[textos.censo_html]`) e as notas da tabela têm um quadro no
+topo da tabela na página. As duas linhas repetidas da Biblioteca (o INEP publica
 `IN_MOBILIARIO_ADAPTADO` e `IN_ACERVO_FORMATO_ESPECIAL` duas vezes) seguem
 para o JSON como estão, com o alerta de nome repetido.
 
@@ -292,6 +296,41 @@ A heurística de layout foi calibrada nos formulários de 2025.
 
 **Status.** A ordem nova da identificação (item 1) e o limiar de casamento da
 Educação Superior merecem revisão do dono do projeto (tabela abaixo).
+
+---
+
+## D20. `censo.html` modernizado; paridade só no bloco app-data
+
+**Contexto.** D14 manteve o template do 1.0 byte a byte. Com duas pesquisas,
+isso obrigava a trocar frases do Censo Escolar por `replace` na gravação
+(`_TEXTOS_EDUCACAO_SUPERIOR`), deixava o ano "2025" fixo no título (errado em
+qualquer outra edição), carregava fontes do Google (rede, proibida em
+operação) e não dava lugar às notas de tabela da saída completa (D18). O dono
+do projeto autorizou revogar D14.
+
+**Decisão.**
+
+1. **Template novo** (`censo_etl/saidas/templates/censo_template.html`), com a
+   mesma paleta (tinta e dourado) e tipografia (serifada nos títulos, mono nos
+   códigos), sem fontes externas, sem logotipo nem marca do INEP ou do
+   governo, e com o aviso de que o guia é derivado dos documentos oficiais,
+   não publicado pelo INEP.
+2. **Paridade só no bloco app-data.** O objeto JSON de
+   `<script id="app-data">` (chaves `conceitos`, `quadros`, `questionarios`,
+   `dicionario`, o que vai dentro e a ordem das chaves) continua idêntico ao
+   do 1.0 com a configuração padrão do Censo Escolar. O HTML em volta não é
+   mais comparado.
+3. **Chave nova `meta`** no app-data (pesquisa, nome curto, ano, títulos,
+   data de geração, versão do ETL e contagens), que o comparador ignora de
+   propósito (`tests/comparacao.py`): ela muda a cada execução.
+4. **Textos por pesquisa são configuração**: `[textos.censo_html]` em
+   `config/textos.toml` (Censo Escolar) e no perfil da pesquisa. O `{ano}` do
+   título é o da edição. Os modos sem Caderno somem pelo `tem_caderno` do
+   contrato, não pelo nome da pesquisa.
+
+**Custo aceito.** O `censo.html` do 2.0 não é mais byte a byte o do 1.0; quem
+comparava o arquivo inteiro passa a comparar o app-data sem `meta`. A página
+nova é maior (mais JavaScript e CSS), sem dependência de rede.
 
 ---
 
