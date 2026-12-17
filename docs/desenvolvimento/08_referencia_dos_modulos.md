@@ -15,7 +15,7 @@ Sem Streamlit; usado pela interface, pela CLI e pelos testes.
 
 ### [`censo_etl/__init__.py`](../../censo_etl/__init__.py)
 
-ETL de metadados do Censo Escolar (INEP) para o World Bank Metadata Editor.
+ETL de metadados do Censo Escolar e do Censo da Educação Superior (INEP) para o World Bank Metadata Editor.
 
 Ponto de entrada da biblioteca: `censo_etl.pipeline.gerar_metadados`.
 Especificação completa em docs/especificacao.md.
@@ -305,6 +305,8 @@ Público:
 - classe `ValoresEspeciais` — config/valores_especiais.toml: marcadores e frases dos códigos especiais.
 - classe `Casamento` — config/casamento.toml: limiares e regras de pontuação dos casamentos.
 - classe `Formato` — config/formato.toml: largura, decimais e convenções de estatísticas.
+- classe `ModoCensoHtml` — Um botão de modo do censo.html: a chave do bloco de dados e o rótulo.
+- classe `TextosCensoHtml` — [textos.censo_html]: títulos e textos do censo.html de cada pesquisa (D20).
 - classe `Textos` — config/textos.toml: textos fixos gravados nos metadados.
 - classe `Configuracao` — A configuração inteira, imutável, com índices derivados memorizados.
   - `primeiro_fid_novo(self) -> int` — fid das tabelas novas: F7, F8, … (depois do maior fid conhecido).
@@ -886,25 +888,34 @@ Artefatos gerados: JSON do Metadata Editor, relatório de casamento e censo.html
 
 ### [`censo_etl/saidas/censo_html.py`](../../censo_etl/saidas/censo_html.py)
 
-censo.html: página autocontida com dicionário, Caderno e questionários.
+censo.html: o guia dos microdados, uma página autocontida e sem rede.
 
 Os dados vão como JSON no marcador `__APP_DATA__` do template, dentro de
-`<script id="app-data" type="application/json">`, com quatro chaves:
-`conceitos`, `quadros`, `questionarios`, `dicionario`. Cada modo da página só
-aparece se a sua fonte veio preenchida.
+`<script id="app-data" type="application/json">`, com as chaves `conceitos`,
+`quadros`, `questionarios` e `dicionario` (idênticas às do ETL_1.0 com a
+configuração padrão) e, por último, `meta` (pesquisa, títulos, edição, data de
+geração, versão do ETL e contagens; docs/decisoes.md D20). Na saída completa
+(D18), as notas de cada variável trazem também o que a linha do dicionário tem
+a mais, e cada tabela ganha a chave `notas` (rodapé, legenda, títulos extras).
 
-O template é o do ETL_1.0 (docs/decisoes.md D14), escrito para o Censo
-Escolar: para o Censo da Educação Superior, os textos fixos que nomeiam o
-Censo Escolar são trocados na hora de gravar (`_TEXTOS_EDUCACAO_SUPERIOR`).
-Na saída completa (D18), as notas de cada variável trazem também o que a
-linha do dicionário tem a mais, e cada tabela ganha a chave `notas` (rodapé,
-legenda, títulos extras), que vai no bloco de dados.
+Os títulos, o subtítulo, a fonte e os botões de modo vêm de
+`[textos.censo_html]` da configuração ativa (o perfil de cada pesquisa os
+sobrescreve) e entram no template por marcadores, já escapados. Os modos do
+Caderno de Conceitos somem quando o material não o publica (`tem_caderno`).
+
+O que este módulo NÃO faz: ler PDFs nem o dicionário, decidir casamentos ou
+saber qual pesquisa é qual (nenhum `if pesquisa == …`).
 
 Público:
 
 - `montar_dicionario(tabelas: dict[str, TabelaDicionario]) -> list[dict]` — Bloco `dicionario`: uma entrada por aba, com as variáveis como estão na planilha.
 - `montar_questionario(tabela: str, pdf: Path, perguntas: list[dict]) -> dict` — Título = nome do arquivo sem o ano final ("Turma 2025" → "Turma").
-- `gerar_censo_html(destino: Path, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], pesquisa: str='escolar') -> Path` — Grava o censo.html com os quatro blocos de dados no template.
+- `modos_da_pagina(textos: TextosCensoHtml, tem_caderno: bool) -> tuple[ModoCensoHtml, ...]` — Os botões de modo da configuração, sem os do Caderno quando o material não o tem.
+- `contagens(conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict]) -> dict[str, int]` — `meta.contagens`: o tamanho de cada bloco de dados.
+- `valores_especiais(dicionario: list[dict]) -> list[dict]` — Códigos especiais (pelo rótulo, como nos metadados: D1) e "(.)" de aplicabilidade.
+- `data_de_geracao() -> str` — Hoje, em ISO; `SOURCE_DATE_EPOCH` fixa a data para builds reprodutíveis.
+- `montar_meta(textos: TextosCensoHtml, pesquisa: str, ano: str | None, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict]) -> dict` — Bloco `meta` (D20): o que a página mostra no cabeçalho e na página inicial.
+- `gerar_censo_html(destino: Path, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], *, pesquisa: str='escolar', ano: str | None=None, tem_caderno: bool=True) -> Path` — Grava o censo.html: os quatro blocos de dados, o `meta` e os textos da configuração.
 
 ### [`censo_etl/saidas/metadata_editor.py`](../../censo_etl/saidas/metadata_editor.py)
 

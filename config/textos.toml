@@ -43,3 +43,24 @@ nota_fora_das_colunas = "{texto}"
 # datafile.notes: a legenda de cores da aba e os títulos além do primeiro.
 legenda = "Legenda de destaques do dicionário: {itens}."
 outro_titulo = "Título também presente na aba: {titulo}"
+
+# censo.html, o guia dos microdados (docs/decisoes.md D20). `{ano}` no título
+# é a edição (a mesma do prefixo ceb2025_…); sem ano conhecido, ele some.
+# O perfil de cada pesquisa (config/pesquisas/*.toml) sobrescreve em
+# [textos.censo_html].
+[censo_html]
+titulo = "Guia dos Microdados do Censo Escolar {ano}"
+subtitulo = "Dicionário de variáveis, conceitos, quadros de referência e questionários da coleta"
+fonte = "Dicionário de Dados da Educação Básica, Caderno de Conceitos e questionários do INEP"
+# Unidades de observação das tabelas, para os textos de ajuda da página.
+unidade = "escola / matrícula / turma / docente / gestor"
+nome_curto = "Censo Escolar"
+# Botões de modo, na ordem. Chaves: conceitos, dicionario, quadros,
+# questionarios. Conceitos e quadros só aparecem se o material tiver Caderno
+# de Conceitos (tem_caderno), e todo modo some se a sua fonte vier vazia.
+modos = [
+    { chave = "conceitos", rotulo = "Glossário de Conceitos" },
+    { chave = "dicionario", rotulo = "Dicionário de Variáveis" },
+    { chave = "quadros", rotulo = "Quadros de Referência" },
+    { chave = "questionarios", rotulo = "Questionários" },
+]

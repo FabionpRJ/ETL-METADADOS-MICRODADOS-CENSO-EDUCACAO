@@ -237,7 +237,7 @@ def _executar(
 
     etapas.avancar(_FRACAO_CADERNO, "Lendo os questionários e gerando o censo.html")
     resultado.censo_html = _censo_html(pasta_saida, ano, todas, caderno, pdfs_por_tabela, leitor,
-                                       gerar_html, incluir_questionarios, pesquisa)
+                                       gerar_html, incluir_questionarios, pesquisa, tratador.tem_caderno)
     conceitos, pontos_conceito = _casar_conceitos(todas, caderno) if tratador.tem_caderno else ({}, {})
 
     linhas_relatorio: list[LinhaRelatorio] = []
@@ -274,7 +274,8 @@ def _registrar_inicio(caminho_dicionario: Path, ano: str | None) -> None:
 
 def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: FontesCaderno,
                 pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios,
-                gerar_html: bool, incluir_questionarios: bool, pesquisa: str) -> Path | None:
+                gerar_html: bool, incluir_questionarios: bool, pesquisa: str,
+                tem_caderno: bool) -> Path | None:
     """Questionários estruturados (lidos mesmo sem HTML: aquecem o leitor) e o censo.html."""
     questionarios_html = _questionarios_html(pdfs_por_tabela, leitor) if incluir_questionarios else []
     if not incluir_questionarios:
@@ -283,7 +284,7 @@ def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: Fontes
         log.info("  Geração de censo.html desativada pelo usuário.")
         return None
     return _gravar_censo_html(pasta_saida / nome_censo_html(ano), caderno, questionarios_html,
-                              montar_dicionario(todas), pesquisa)
+                              montar_dicionario(todas), pesquisa, ano, tem_caderno)
 
 
 def _casar_conceitos(todas: dict, caderno: FontesCaderno) -> tuple[dict, dict[str, dict[str, float]]]:
@@ -409,14 +410,15 @@ def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQu
 
 
 def _gravar_censo_html(destino: Path, caderno: FontesCaderno,
-                       questionarios: list[dict], dicionario: list[dict], pesquisa: str) -> Path | None:
+                       questionarios: list[dict], dicionario: list[dict], pesquisa: str,
+                       ano: str | None, tem_caderno: bool) -> Path | None:
     if not (caderno.conceitos or caderno.quadros or questionarios or dicionario):
         log.warning("Nenhuma fonte disponível; censo.html não será gerado.")
         return None
     log.info("Gerando censo.html (dicionário + Caderno de Conceitos + questionários)...")
     try:
         caminho = gerar_censo_html(destino, caderno.conceitos, caderno.quadros, questionarios, dicionario,
-                                   pesquisa)
+                                   pesquisa=pesquisa, ano=ano, tem_caderno=tem_caderno)
     except Exception as exc:
         log.warning("Não foi possível gerar censo.html: %s", exc)
         return None

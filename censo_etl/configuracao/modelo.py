@@ -135,6 +135,38 @@ class Formato:
     nomes_identificador: frozenset[str]
 
 
+# Modos (botões) do censo.html, pela chave do bloco de dados que cada um mostra.
+MODOS_CENSO_HTML = ("conceitos", "dicionario", "quadros", "questionarios")
+# Modos que dependem do Caderno de Conceitos: somem quando o material não o
+# publica (`TratadorMaterial.tem_caderno`), qualquer que seja a configuração.
+MODOS_DO_CADERNO = ("conceitos", "quadros")
+
+
+@dataclass(frozen=True)
+class ModoCensoHtml:
+    """Um botão de modo do censo.html: a chave do bloco de dados e o rótulo."""
+    chave: str
+    rotulo: str
+
+
+@dataclass(frozen=True)
+class TextosCensoHtml:
+    """[textos.censo_html]: títulos e textos do censo.html de cada pesquisa (D20).
+
+    `titulo` aceita `{ano}` (a edição); sem ano conhecido, o marcador some."""
+    titulo: str
+    subtitulo: str
+    fonte: str
+    unidade: str
+    nome_curto: str
+    modos: tuple[ModoCensoHtml, ...]
+
+    def titulo_da_edicao(self, ano: str | None) -> str:
+        if ano:
+            return self.titulo.replace("{ano}", str(ano))
+        return " ".join(self.titulo.replace("{ano}", "").split())
+
+
 @dataclass(frozen=True)
 class Textos:
     """config/textos.toml: textos fixos gravados nos metadados."""
@@ -158,6 +190,7 @@ class Textos:
     nota_fora_das_colunas: str
     legenda: str
     outro_titulo: str
+    censo_html: TextosCensoHtml
 
 
 @dataclass(frozen=True)
@@ -453,12 +486,37 @@ def _formato(dados: dict) -> Formato:
     return resultado
 
 
+def _modos_censo_html(leitor: _Leitor) -> tuple[ModoCensoHtml, ...]:
+    valor = leitor._bruto("modos")
+    if not isinstance(valor, list) or not valor or not all(
+            isinstance(m, dict) and set(m) == {"chave", "rotulo"}
+            and all(isinstance(x, str) and x for x in m.values()) for m in valor):
+        raise leitor._erro("modos", 'esperada lista não vazia de { chave = "…", rotulo = "…" }; '
+                                    f"veio {valor!r}.")
+    chaves = [m["chave"] for m in valor]
+    if desconhecidas := [c for c in chaves if c not in MODOS_CENSO_HTML]:
+        raise leitor._erro("modos", f"modo(s) desconhecido(s): {', '.join(desconhecidas)} "
+                                    f"(use {', '.join(MODOS_CENSO_HTML)}).")
+    if len(set(chaves)) != len(chaves):
+        raise leitor._erro("modos", "modo repetido.")
+    return tuple(ModoCensoHtml(m["chave"], m["rotulo"]) for m in valor)
+
+
+def _censo_html(leitor: _Leitor) -> TextosCensoHtml:
+    resultado = TextosCensoHtml(
+        **{campo: leitor.texto(campo) for campo in TextosCensoHtml.__dataclass_fields__ if campo != "modos"},
+        modos=_modos_censo_html(leitor))
+    leitor.fim()
+    return resultado
+
+
 def _textos(dados: dict) -> Textos:
     r = _Leitor(dados, "textos")
     listas = {"marcadores_educacao_superior", "variaveis_educacao_superior",
               "marcadores_escolar", "variaveis_escolar"}
     resultado = Textos(**{campo: r.textos(campo, vazio=False) if campo in listas else r.texto(campo)
-                          for campo in Textos.__dataclass_fields__})
+                          for campo in Textos.__dataclass_fields__ if campo != "censo_html"},
+                       censo_html=_censo_html(r.secao("censo_html")))
     r.fim()
     return resultado
 

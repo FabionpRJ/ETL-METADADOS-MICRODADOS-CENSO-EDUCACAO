@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Caderno de Conceitos — Censo Escolar 2025</title>
+<title>__TITULO__</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -58,6 +58,7 @@
     color:var(--gold-soft); opacity:.9;
   }
   .brand-title{
+    margin:0;
     font-family:'Source Serif 4', serif;
     font-weight:700;
     font-size:22px;
@@ -338,8 +339,8 @@
   <div class="topbar-inner">
     <div class="brand">
       <span class="brand-eyebrow">Inep · Uso interno</span>
-      <span class="brand-title">Caderno de Conceitos — Censo Escolar 2025</span>
-      <span class="brand-sub">Referência rápida de campos, categorias e quadros · 1ª etapa da coleta</span>
+      <h1 class="brand-title">__TITULO__</h1>
+      <span class="brand-sub">__SUBTITULO__</span>
     </div>
     <div class="searchwrap">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -351,10 +352,7 @@
 
 <div class="modebar">
   <div class="modebar-inner">
-    <button class="mode-btn active" data-mode="conceitos">Glossário de Conceitos</button>
-    <button class="mode-btn" data-mode="dicionario">Dicionário de Variáveis</button>
-    <button class="mode-btn" data-mode="quadros">Quadros de Referência</button>
-    <button class="mode-btn" data-mode="questionarios">Questionários</button>
+    __MODOS__
   </div>
 </div>
 
@@ -374,7 +372,7 @@
 </div>
 
 <footer>
-  Conteúdo extraído do <em>Dicionário de Variáveis da Educação Básica</em> (abas das tabelas processadas) e do <em>Caderno de Conceitos e Orientações do Censo Escolar 2025 — 1ª Etapa da Coleta</em> (Inep/MEC), incluindo categorias de resposta e apêndices (quadros de línguas indígenas, cursos técnicos, áreas do conhecimento, atividades complementares, cursos de formação superior e áreas de pós-graduação), além das questões numeradas dos questionários (PDF) do Censo, quando disponíveis. Documento de apoio para consulta interna; em caso de dúvida, consulte sempre o caderno oficial completo.
+  Conteúdo derivado de: __FONTE__. Guia gerado a partir dos documentos oficiais, sem publicação ou revisão do INEP; em caso de dúvida, consulte os documentos originais.
 </footer>
 
 <script id="app-data" type="application/json">__APP_DATA__</script>
@@ -406,7 +404,8 @@
     questionarios: questionarios.length > 0,
   };
 
-  let mode = ['conceitos','dicionario','quadros','questionarios'].find(m => disponivel[m]) || 'conceitos';
+  const ordemModos = Array.from(document.querySelectorAll('.mode-btn')).map(b => b.dataset.mode);
+  let mode = ordemModos.find(m => disponivel[m]) || 'dicionario';
   let activeSection = 'ALL';    // for conceitos mode
   let activeQuadro = quadros.length ? quadros[0].id : null; // for quadros mode
   let activeQuestionario = questionarios.length ? questionarios[0].id : null; // for questionarios mode
@@ -698,7 +697,7 @@
 
     const intro = document.createElement('div');
     intro.className = 'quadro-intro';
-    intro.textContent = 'Tabela de referência do Censo Escolar 2025 — ' + quadro.titulo + '. Use a busca acima para localizar por código ou nome.';
+    intro.textContent = 'Tabela de referência do ' + ((DATA.meta && DATA.meta.nome_curto) || '') + ' — ' + quadro.titulo + '. Use a busca acima para localizar por código ou nome.';
     resultsEl.appendChild(intro);
 
     if(rows.length === 0){

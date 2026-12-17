@@ -13,6 +13,19 @@
 # ces2024_microdados_tabela_de_ies_import_metadata_editor.json
 prefixo_edicao = "ces"
 
+[textos.censo_html]
+# Guia dos microdados (docs/decisoes.md D20). Sem Caderno de Conceitos, não há
+# Glossário nem Quadros: o primeiro modo é o dicionário.
+titulo = "Guia dos Microdados do Censo da Educação Superior {ano}"
+subtitulo = "Dicionário de variáveis e formulários de coleta (Anexo II, módulos IES, Curso, Docente e Aluno)"
+fonte = "Dicionário de Dados do Censo da Educação Superior e formulários do Anexo II do INEP"
+unidade = "IES / curso / docente / aluno"
+nome_curto = "Censo da Educação Superior"
+modos = [
+    { chave = "dicionario", rotulo = "Dicionário de Variáveis" },
+    { chave = "questionarios", rotulo = "Questionários" },
+]
+
 [dicionario]
 # Tudo o que o dicionário traz vai para os metadados: não há saída do ETL_1.0
 # a reproduzir para esta pesquisa.

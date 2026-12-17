@@ -391,10 +391,10 @@ byte a byte o do ETL_1.0.
 
 ### 7.4 censo.html
 
-Página autocontida (template em `censo_etl/saidas/templates/censo_template.html`,
-o mesmo do ETL_1.0, sem mudança — [decisoes.md](decisoes.md) D14). Os
-dados vão em `<script id="app-data" type="application/json">`, com `</`
-escapado:
+Guia dos microdados: página autocontida e sem rede (template em
+`censo_etl/saidas/templates/censo_template.html`, novo no 2.0 —
+[decisoes.md](decisoes.md) D20, que substitui D14). Os dados vão em
+`<script id="app-data" type="application/json">`, com `</` escapado:
 
 | Chave | Item | Origem |
 |---|---|---|
@@ -402,6 +402,14 @@ escapado:
 | `quadros` | `id`, `titulo`, `cols`, `labels`, `rows` | Caderno (anexos) |
 | `questionarios` | `id`, `titulo`, `perguntas` | PDFs, um por arquivo (Turma aparece uma vez) |
 | `dicionario` | `id`, `titulo`, `fonte`, `variaveis` | dicionário (todas as abas) |
+| `meta` | `pesquisa`, `nome_curto`, `ano`, `titulo`, `subtitulo`, `fonte`, `unidade`, `gerado_em`, `versao_etl`, `contagens`, `valores_especiais` | configuração e contagens (sempre a última chave) |
+
+As quatro primeiras chaves são idênticas às do ETL_1.0 com a configuração
+padrão (a paridade compara só elas: `tests/comparacao.py:comparar_app_data`).
+`meta.contagens` tem `tabelas`, `variaveis`, `conceitos`, `quadros`,
+`questionarios` e `perguntas`; `meta.valores_especiais`, os códigos especiais
+achados nas categorias (pelo rótulo, como em D1) e o "(.) Não aplicável", para
+a legenda da página inicial. `gerado_em` respeita `SOURCE_DATE_EPOCH`.
 
 Cada modo da página só aparece se sua fonte veio preenchida; a página abre no
 primeiro disponível.
@@ -409,9 +417,8 @@ primeiro disponível.
 Na saída completa, `notas` de cada variável traz também a observação, os
 textos fora das colunas, os destaques e as outras marcações da matriz
 (`universo` traz os anos exatos), e cada tabela ganha a chave `notas` (as
-mesmas de `datafile.notes`). No Censo da Educação Superior, os textos fixos do
-template que nomeiam o Censo Escolar (título, cabeçalho, rodapé) são trocados
-na gravação (`censo_html._TEXTOS_EDUCACAO_SUPERIOR`).
+mesmas de `datafile.notes`). Título, subtítulo, fonte e botões de modo vêm de
+`[textos.censo_html]` ([configuracao.md](configuracao.md)), por pesquisa.
 
 ### 7.5 Avisos por tabela
 
