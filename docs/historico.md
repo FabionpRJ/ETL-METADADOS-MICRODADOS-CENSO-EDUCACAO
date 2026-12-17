@@ -1009,3 +1009,25 @@ geração). O HTML em volta não é mais comparado. As chaves `conceitos`,
 `quadros`, `questionarios` e `dicionario` continuam idênticas às do 1.0 com a
 configuração padrão.
 
+**O que entrou.** Títulos, fonte e modos por pesquisa em `[textos.censo_html]`
+(sem `if pesquisa` nem `replace`; os modos do Caderno somem por
+`tem_caderno`); o `{ano}` do título vem da edição; o bloco `meta`; e o
+template novo (página inicial, links diretos, busca sem acento com filtros,
+cartão de variável com linha do tempo, notas de tabela e selo de nome
+repetido, CSV, impressão, tema escuro, teclado, celular, sem rede, desenho
+sob demanda). Para mostrar o conceito casado em cada variável, o casamento de
+conceitos passou a rodar antes da gravação do `censo.html` (mesmo resultado;
+muda só a ordem de duas linhas do log).
+
+**Verificação.**
+
+| O quê | Resultado |
+|---|---|
+| `pytest -m lento` | 5 pacotes do Censo Escolar idênticos (app-data sem `meta`); os 2 testes com os formulários reais da Educação Superior também passam (com `CENSO_ETL_INSUMOS_CES`) |
+| páginas reais no Chromium (CEB 2025, CES 2025; 1366 px e 390 px) | sem erro de console, nenhum recurso carregado da rede, nada vaza da largura no celular |
+| prévia dentro de `iframe srcdoc` (como na interface) | links internos, troca de modo e copiar nome funcionam |
+
+**Armadilha achada.** Dentro de um `iframe srcdoc`, um link `href="#…"` é
+resolvido contra o endereço da página-mãe e carrega a mãe dentro do iframe.
+A página trata os links internos em JavaScript.
+

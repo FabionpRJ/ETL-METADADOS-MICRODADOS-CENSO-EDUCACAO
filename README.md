@@ -8,7 +8,7 @@ mexer no código e revisão dos resultados antes de publicar.
 ```
 dicionário .xlsx  (obrigatório) ─┐
 Caderno de Conceitos .pdf (opc.) ├─► ETL ─► json/ceb2025_microdados_tabela_<t>_import_metadata_editor.json
-questionários .pdf (opcionais)  ─┤          ceb2025_censo.html          (glossário navegável)
+questionários .pdf (opcionais)  ─┤          ceb2025_censo.html          (guia dos microdados)
 perfil de edição .toml (opc.)   ─┘          ceb2025_relatorio_casamento.csv  (auditoria)
 ```
 
@@ -348,8 +348,6 @@ docs/                      documentação
 Não implementadas de propósito (fora do escopo combinado ou com decisão de
 conteúdo pendente):
 
-- **Template novo do `censo.html`** com a identidade da interface, mantendo o
-  bloco de dados idêntico (D14).
 - **Ler dicionário `.xls`** direto (exige a dependência `xlrd`).
 - **Histórico de processamentos** por edição (exigiria persistência no
   servidor, que hoje não grava nada).
@@ -359,3 +357,6 @@ conteúdo pendente):
   tabela X" quando o conjunto de variáveis de uma aba nova se parece com o da
   edição anterior (o comparador já calcula essa semelhança).
 - **Leitor de PDF configurável** para quando o layout do Caderno mudar.
+- **`censo.html`**: fontes IBM Plex e Source Serif embutidas (OFL; hoje a
+  página usa as do sistema, para o arquivo não crescer) e busca em todas as
+  tabelas de uma vez, além da contagem por aba.

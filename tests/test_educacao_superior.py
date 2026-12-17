@@ -8,6 +8,7 @@ ele traz pode faltar na saída; no Censo Escolar, a saída padrão continua a do
 ETL_1.0 e a completa é opcional.
 """
 import json
+import re
 from pathlib import Path
 
 import openpyxl
@@ -233,7 +234,11 @@ def test_pipeline_reconhece_a_educacao_superior_pelo_conteudo(tmp_path):
     assert "(.) Não aplicável (Curso a distância)" in integral["var_notes"]
     assert "texto solto" in integral["var_notes"]
     html = (tmp_path / "saida" / "ces2025_censo.html").read_text(encoding="utf-8")
-    assert "Censo da Educação Superior" in html and "Censo Escolar 2025" not in html
+    assert "<title>Guia dos Microdados do Censo da Educação Superior 2025</title>" in html
+    assert "Censo Escolar" not in html                       # nem no texto, nem no script
+    # Sem Caderno, sem Glossário nem Quadros (D20); o primeiro modo é o dicionário.
+    assert "Glossário" not in html and "Quadros de Referência" not in html
+    assert re.findall(r'class="mode-btn" data-mode="(\w+)"', html) == ["dicionario", "questionarios"]
 
 
 def test_censo_escolar_so_tem_saida_completa_se_pedir(tmp_path, dicionario_minimo):

@@ -622,8 +622,8 @@
       try { location.hash = h; } catch(e2) { /* prévia sem endereço próprio */ }
     }
   }
-  function lerHash(){
-    let h = location.hash.replace(/^#/, '');
+  function lerHash(hash){
+    let h = (hash == null ? location.hash : hash).replace(/^#/, '');
     const i = h.indexOf('?');
     const query = i >= 0 ? h.slice(i + 1) : '';
     if(i >= 0) h = h.slice(0, i);
@@ -665,6 +665,19 @@
     if(!S.variavel) voltarAoTopo();
   });
   window.addEventListener('popstate', () => { ultimoHash = location.hash; lerHash(); render(); });
+  // Links internos (#modo/…) tratados aqui: dentro de um iframe srcdoc (a
+  // prévia da interface), "#…" seria resolvido contra o endereço da página-mãe.
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    if(!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const h = a.getAttribute('href');
+    if(h === '#conteudo'){ $('conteudo').focus(); return; }
+    lerHash(h);
+    gravarHash(true);
+    render();
+    if(!S.variavel) voltarAoTopo();
+  });
 
   // ---------- Lista desenhada sob demanda ----------
   let observador = null, listaAtual = null;

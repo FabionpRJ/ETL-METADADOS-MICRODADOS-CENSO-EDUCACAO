@@ -361,7 +361,9 @@ Superior, D18), ou o INEP acrescenta uma coluna que só alguns dicionários têm
 2. Crie `config/pesquisas/<pesquisa>.toml` com o registro de tabelas (a seção
    `[tabelas]` dele substitui a do padrão inteira; ver
    `censo_etl/configuracao/carga.py:aplicar_perfil_da_pesquisa`), o prefixo de
-   saída e `saida_completa = true` se não houver saída antiga a reproduzir.
+   saída, `saida_completa = true` se não houver saída antiga a reproduzir e
+   `[textos.censo_html]` (título, subtítulo, fonte, unidade, nome curto e
+   modos do guia; receita 13).
 3. Dê um jeito de reconhecê-la: uma variável típica no conteúdo e um marcador
    no nome, em `config/textos.toml` (`variaveis_<pesquisa>` e
    `marcadores_<pesquisa>`, como `variaveis_educacao_superior` e
@@ -387,4 +389,43 @@ regra conhece não se perde de qualquer forma: vai para
 **Testar:** `tests/test_educacao_superior.py` monta uma aba no layout da
 Educação Superior em memória e passa pelo pipeline; copie o padrão. Rode
 `pytest -m lento`: a saída do Censo Escolar não pode mudar.
+
+---
+
+## 13. Mudar o texto ou o visual do `censo.html`
+
+**Quando:** um título, a fonte citada ou a ordem dos botões do guia muda, ou
+a página precisa de algo novo (D20).
+
+**Arquivos:** `config/textos.toml` (`[censo_html]`) e o perfil da pesquisa em
+`config/pesquisas/`, `censo_etl/saidas/censo_html.py`,
+`censo_etl/saidas/templates/censo_template.html`, `tests/test_censo_html.py`.
+
+**Passos (texto):** mude `[textos.censo_html]` em `config/textos.toml` (Censo
+Escolar) ou no perfil da pesquisa. `{ano}` no título é a edição. Os botões
+são `modos`, na ordem; os do Caderno (`conceitos`, `quadros`) somem sozinhos
+quando o módulo de PDF não tem Caderno (`tem_caderno`). Nada de `if pesquisa
+== …` nem de `replace` de frases no código.
+
+**Passos (visual ou comportamento):**
+
+1. O template recebe os textos pelos marcadores de
+   `censo_etl/saidas/censo_html.py:MARCADORES_TEXTO`, já escapados, e os dados
+   pelo `__APP_DATA__`. O que for por pesquisa ou por edição vem do bloco
+   `meta` (`censo_etl/saidas/censo_html.py:montar_meta`), nunca de texto fixo
+   no template.
+2. **Não mude** as chaves `conceitos`, `quadros`, `questionarios` e
+   `dicionario` do app-data nem o que vai dentro: é o que a paridade compara.
+   Dado novo para a página vai em `meta`.
+3. Nada de rede: sem fontes, scripts ou imagens externas
+   (`tests/test_censo_html.py::test_pagina_nao_carrega_nada_da_rede`).
+4. Gere as duas páginas e abra no navegador, em largura de desktop e de
+   celular (abaixo de 820 px), nos temas claro e escuro.
+
+**Testar:** `pytest tests/test_censo_html.py tests/test_educacao_superior.py`
+e `pytest -m lento` (`tests/comparacao.py:comparar_app_data` só olha o
+app-data sem `meta`; se ele acusar diferença, um dos quatro blocos mudou).
+
+**Armadilha:** o `meta` tem a data de geração e muda a cada execução; para
+comparar dois arquivos byte a byte, fixe `SOURCE_DATE_EPOCH`.
 

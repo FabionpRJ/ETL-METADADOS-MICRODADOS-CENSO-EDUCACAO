@@ -8,6 +8,24 @@ histórico detalhado, com diagnósticos e números, está em
 
 ### Adicionado
 
+- **`censo.html` novo: o guia dos microdados** das duas pesquisas (D20, que
+  substitui D14). Título com a edição de verdade ("Guia dos Microdados do
+  Censo Escolar 2025", "… do Censo da Educação Superior 2024"), página
+  inicial "Sobre este guia" (fontes, cartão por tabela, como ler uma
+  variável, legenda dos valores especiais), links diretos
+  (`#dicionario/aluno/TP_COR_RACA`) com botão de copiar o nome, busca sem
+  acento com filtros por tipo, categorias e ano de coleta e contagem por aba
+  (`/` foca, `Esc` limpa), cartão com selos, linha do tempo dos anos,
+  categorias recolhidas acima de 10, conceito casado e questionário da
+  tabela, notas da tabela e selo de nome repetido (Educação Superior),
+  "Baixar CSV" das variáveis filtradas, impressão com uma tabela por página,
+  tema escuro, teclado e celular. Funciona sem rede (sem Google Fonts) e
+  desenha só a tabela ativa, em lotes.
+- `[textos.censo_html]` na configuração (e no perfil da Educação Superior):
+  título, subtítulo, fonte, unidade, nome curto e a ordem e o nome dos modos.
+- Chave `meta` no app-data do `censo.html` (pesquisa, títulos, edição, data
+  de geração, versão do ETL, contagens, valores especiais e ligações).
+
 - **Um módulo de PDF por tipo de material** (D19). O ETL identifica sozinho
   se o material é do Censo Escolar ou do Censo da Educação Superior e
   encaminha os PDFs ao módulo de cada um:
@@ -44,6 +62,11 @@ histórico detalhado, com diagnósticos e números, está em
 
 ### Mudado
 
+- Paridade do `censo.html`: só o bloco app-data, sem `meta`, é comparado com
+  o ETL_1.0 (`tests/comparacao.py:comparar_app_data`); o HTML em volta é
+  novo. Os quatro blocos de dados não mudaram.
+- Sai `censo_html._TEXTOS_EDUCACAO_SUPERIOR` (troca de frases por `replace`)
+  e o "2025" fixo no título do `censo.html`.
 - Leitores de PDF do Censo Escolar movidos para `censo_etl/leitores/pdf/ceb/`
   e `texto_garbled` para `leitores/pdf/comum/texto.py`, sem mudar a lógica:
   a saída dos 5 pacotes do Censo Escolar é idêntica, byte a byte.

@@ -66,8 +66,9 @@ assert not at.exception
   `scripts/rodar_cenarios.py:cenarios_do_pacote` monta os argumentos de
   `gerar_metadados`.
 - `tests/comparacao.py:comparar_pacote` compara JSONs e o `app-data` do
-  `censo.html` como objeto **e** em bytes, o relatório em bytes, os caches pelo
-  conteúdo, e exige que todo aviso da referência apareça na saída nova.
+  `censo.html` (sem a chave `meta`, e só ele: o HTML em volta é livre, D20)
+  como objeto **e** em bytes, o relatório em bytes, os caches pelo conteúdo, e
+  exige que todo aviso da referência apareça na saída nova.
 - Saída de falha: o caminho exato da primeira diferença, ex.
   `…/ceb2022_microdados_cadastro_escolas_import_metadata_editor.json: $.variables[0].var_respunit: '' × 'Escola'`.
 
