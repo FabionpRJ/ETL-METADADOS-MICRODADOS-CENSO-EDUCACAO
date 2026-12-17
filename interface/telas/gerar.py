@@ -214,12 +214,13 @@ def _saida_completa(s: Sessao, cfg) -> bool:
 
 def _opcoes(s: Sessao, entradas: Entradas) -> tuple[bool, bool]:
     gerar_html = ligar("gerar_html", st.checkbox,
-                       "Gerar censo.html (dicionário + Caderno de Conceitos + questionários)",
-                       help="Arquivo HTML autocontido com o dicionário de variáveis das tabelas processadas, "
-                            "o glossário de conceitos e os quadros de referência do Censo.")
+                       "Gerar censo.html (guia dos microdados)",
+                       help="Página autocontida, que funciona sem internet, com o dicionário de variáveis de "
+                            "todas as abas e, quando fornecidos, os conceitos e quadros do Caderno de "
+                            "Conceitos e os questionários.")
     incluir = ligar("incluir_questionarios", st.checkbox, "Incluir questionários (PDF) no censo.html",
                     disabled=not (gerar_html and entradas.tem_questionarios),
-                    help="Adiciona uma aba com as perguntas numeradas extraídas dos questionários em PDF."
+                    help="Adiciona uma parte com as perguntas e campos extraídos dos questionários em PDF."
                     if entradas.tem_questionarios else "Indisponível: nenhum questionário foi fornecido.")
     # Sem questionário não há aba a gerar: travar evita que o painel de
     # cobertura discorde do censo.html produzido.

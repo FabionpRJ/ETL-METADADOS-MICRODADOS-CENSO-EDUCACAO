@@ -1026,8 +1026,15 @@ muda só a ordem de duas linhas do log).
 | `pytest -m lento` | 5 pacotes do Censo Escolar idênticos (app-data sem `meta`); os 2 testes com os formulários reais da Educação Superior também passam (com `CENSO_ETL_INSUMOS_CES`) |
 | páginas reais no Chromium (CEB 2025, CES 2025; 1366 px e 390 px) | sem erro de console, nenhum recurso carregado da rede, nada vaza da largura no celular |
 | prévia dentro de `iframe srcdoc` (como na interface) | links internos, troca de modo e copiar nome funcionam |
+| `scripts/verificar_navegador.py` (upload → processar → download no Chromium, `ceb2025_CSV.zip`) | JSONs e relatório idênticos byte a byte ao 1.0; censo.html idêntico pelo app-data (o script passou a compará-lo assim) |
 
 **Armadilha achada.** Dentro de um `iframe srcdoc`, um link `href="#…"` é
 resolvido contra o endereço da página-mãe e carrega a mãe dentro do iframe.
 A página trata os links internos em JavaScript.
+
+**Revisão manual.** Como a página passou a mostrar o conceito casado, um
+conceito rejeitado na revisão também sai dela
+(`saidas/censo_html.py:retirar_conceitos`, chamado por
+`analise/revisao.py:regerar`); antes, o `censo.html` nunca mudava com a
+revisão porque não trazia casamentos.
 

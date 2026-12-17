@@ -163,10 +163,12 @@ def _revisao(s: Sessao) -> None:
                 + (" — ainda não aplicado(s) ao pacote" if pendente else ""))
     a, b, c = st.columns(3)
     if a.button("Aplicar revisão ao pacote", type="primary", disabled=not pendente,
-                help="Regera os JSONs e o relatório de casamento sem os casamentos rejeitados."):
+                help="Regera os JSONs, o relatório de casamento e, se houver conceito rejeitado, o censo.html, "
+                         "sem os casamentos rejeitados."):
         # Parte sempre dos artefatos originais: desmarcar uma rejeição a desfaz.
         originais = r.artefatos_originais or r.artefatos
-        r.artefatos = (aplicar_revisao(originais, regerar_revisao(r.resultado, s.rejeicoes))
+        html = next((v for n, v in originais.items() if n.endswith("censo.html")), None)
+        r.artefatos = (aplicar_revisao(originais, regerar_revisao(r.resultado, s.rejeicoes, html))
                        if s.rejeicoes else dict(originais))
         r.zip_bytes = zip_de(r.artefatos)
         s.rejeicoes_aplicadas = set(s.rejeicoes)

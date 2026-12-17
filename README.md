@@ -327,7 +327,7 @@ docs/                      documentação
   responsabilidade de cada módulo.
 - [docs/identificacao.md](docs/identificacao.md) — como os insumos e as
   tabelas são reconhecidos e o que mexer quando o INEP mudar a convenção.
-- [docs/decisoes.md](docs/decisoes.md) — decisões de domínio D1–D17 e as
+- [docs/decisoes.md](docs/decisoes.md) — decisões de domínio D1–D20 e as
   pendentes do dono do projeto.
 - [docs/operacao.md](docs/operacao.md) — comandos, testes, paridade, medições,
   bytes vs. caracteres no SPSS e pontos de atenção.

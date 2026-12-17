@@ -432,7 +432,7 @@ def _gravar_censo_html(destino: Path, caderno: FontesCaderno,
     if not (caderno.conceitos or caderno.quadros or questionarios or dicionario):
         log.warning("Nenhuma fonte disponível; censo.html não será gerado.")
         return None
-    log.info("Gerando censo.html (dicionário + Caderno de Conceitos + questionários)...")
+    log.info("Gerando censo.html (guia dos microdados)...")
     try:
         caminho = gerar_censo_html(destino, caderno.conceitos, caderno.quadros, questionarios, dicionario,
                                    pesquisa=pesquisa, ano=ano, tem_caderno=tem_caderno, ligacoes=ligacoes)

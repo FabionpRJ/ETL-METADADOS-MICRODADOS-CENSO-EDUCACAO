@@ -93,7 +93,7 @@ def empacotar(resultado: ResultadoExecucao) -> bytes:
 
 
 def aplicar_revisao(arquivos: dict[str, bytes], regerados: dict[str, bytes]) -> dict[str, bytes]:
-    """Os artefatos com os JSONs e o relatório regerados pela revisão."""
+    """Os artefatos com os JSONs, o relatório e o censo.html regerados pela revisão."""
     novos = dict(arquivos)
     for nome, conteudo in regerados.items():
         chave = f"json/{nome}" if nome.endswith("_import_metadata_editor.json") else nome

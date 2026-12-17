@@ -81,7 +81,7 @@ de paridade: `.referencia/saida/` (gerar com
    (`tem_caderno`, `nome`). Mexeu em `ceb/`? A paridade (`pytest -m lento`) é
    a prova. Testes com o pacote real da Educação Superior pedem
    `CENSO_ETL_INSUMOS_CES` (pasta extraída).
-9. **Decisões de domínio (docs/decisoes.md D1–D17) não se mudam** sem o dono do
+9. **Decisões de domínio (docs/decisoes.md D1–D20) não se mudam** sem o dono do
    projeto. As pendentes estão listadas no fim desse arquivo.
 
 ## Convenções

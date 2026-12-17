@@ -25,6 +25,8 @@ histórico detalhado, com diagnósticos e números, está em
   título, subtítulo, fonte, unidade, nome curto e a ordem e o nome dos modos.
 - Chave `meta` no app-data do `censo.html` (pesquisa, títulos, edição, data
   de geração, versão do ETL, contagens, valores especiais e ligações).
+- Revisão manual: um conceito rejeitado sai também do `censo.html` (do cartão
+  da variável); os quatro blocos de dados não mudam.
 
 - **Um módulo de PDF por tipo de material** (D19). O ETL identifica sozinho
   se o material é do Censo Escolar ou do Censo da Educação Superior e

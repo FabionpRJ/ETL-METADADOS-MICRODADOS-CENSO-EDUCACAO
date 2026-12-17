@@ -30,7 +30,7 @@ Detalhes, insumos reais e referência de paridade:
 
 - Código, mensagens, commits e documentação em português.
 - `censo_etl/` nunca importa `streamlit`.
-- Decisões de domínio (D1–D17 em [docs/decisoes.md](docs/decisoes.md)) não
+- Decisões de domínio (D1–D20 em [docs/decisoes.md](docs/decisoes.md)) não
   mudam sem o dono do projeto.
 - Nunca versione insumos do INEP (`.zip`, `.xlsx`, `.pdf`, `.csv`, `.sav`)
   nem `.referencia/`.

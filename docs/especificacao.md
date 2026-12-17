@@ -180,7 +180,7 @@ ceb2025_microdados_tabela_de_gestor_import_metadata_editor.json
 | Artefato | Nome | Gerado pelo serviço |
 |---|---|---|
 | metadados | `ceb2025_microdados_tabela_<base>_import_metadata_editor.json` | sim |
-| glossário | `ceb2025_censo.html` | sim |
+| guia dos microdados | `ceb2025_censo.html` | sim |
 | auditoria | `ceb2025_relatorio_casamento.csv` | sim |
 | dados | `ceb2025_microdados_tabela_<base>.sav` | não — só declarado em `datafile.file_name` |
 
@@ -408,8 +408,10 @@ As quatro primeiras chaves são idênticas às do ETL_1.0 com a configuração
 padrão (a paridade compara só elas: `tests/comparacao.py:comparar_app_data`).
 `meta.contagens` tem `tabelas`, `variaveis`, `conceitos`, `quadros`,
 `questionarios` e `perguntas`; `meta.valores_especiais`, os códigos especiais
-achados nas categorias (pelo rótulo, como em D1) e o "(.) Não aplicável", para
-a legenda da página inicial. `gerado_em` respeita `SOURCE_DATE_EPOCH`.
+achados nas categorias (pelo rótulo, como em D1), um por código, e o
+"(.) Não aplicável", para a legenda da página inicial; `meta.ligacoes`, os
+questionários de cada tabela e o conceito casado a cada variável (o mesmo de
+`var_concept`). `gerado_em` respeita `SOURCE_DATE_EPOCH`.
 
 Cada modo da página só aparece se sua fonte veio preenchida; a página abre em
 "Sobre este guia" (fontes, um cartão por tabela, como ler uma variável e a
@@ -518,8 +520,10 @@ os destaques saem de `var_qstn_ivuinstr`) ou a orientação de preenchimento
 (sai de `var_qstn_ivuinstr`). Rejeitar só remove; nada é posto no lugar.
 
 **Aplicar revisão ao pacote** regera, em memória e sempre a partir do
-resultado original, os JSONs e o relatório (com a coluna `revisao`, §7.3); o
-`censo.html` não muda (ele não traz casamentos). As rejeições podem ser
+resultado original, os JSONs e o relatório (com a coluna `revisao`, §7.3). O
+`censo.html` só muda se houver conceito rejeitado: ele sai do cartão da
+variável (`meta.ligacoes.conceitos`; `saidas/censo_html.py:retirar_conceitos`),
+e os quatro blocos de dados continuam byte a byte os mesmos. As rejeições podem ser
 baixadas e retomadas como `revisao_casamentos.json`:
 
 ```json

@@ -83,7 +83,8 @@ flowchart LR
 
 `pipeline.gerar_metadados` faz, nesta ordem: lê o dicionário inteiro e
 recorta as tabelas pedidas; localiza os questionários de cada tabela; lê o
-Caderno (com cache); grava o `censo.html`; casa os conceitos; para cada tabela
+Caderno (com cache); casa os conceitos; grava o `censo.html` (que mostra o
+conceito de cada variável); para cada tabela
 do recorte, casa as questões, grava o JSON e junta as linhas do relatório; grava
 o relatório. Avisos vão para o logger `censo_etl` e também voltam em
 `ResultadoExecucao.avisos`; o progresso vai para o callback
@@ -147,6 +148,7 @@ não é relido a cada clique.
 | O quê | Teste |
 |---|---|
 | saída idêntica ao 1.0 | `tests/test_paridade.py` (`pytest -m lento`) |
+| censo.html (títulos, modos, `meta`, sem rede, comparador) | `test_censo_html.py`, `test_educacao_superior.py` |
 | identificação pelo nome e pelo conteúdo | `test_identificacao.py`, `test_reconhecimento.py` |
 | leitura do dicionário | `test_dicionario.py` |
 | campos do JSON | `test_metadata_editor.py`, `test_valores_especiais.py` |

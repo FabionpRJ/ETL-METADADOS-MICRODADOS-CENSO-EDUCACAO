@@ -160,7 +160,7 @@ Público:
 
 - classe `Rejeicao` — Um campo de uma variável cujo casamento foi rejeitado na revisão.
 - `aplicar(extra: EnriquecimentoVariavel, campos: set[str]) -> EnriquecimentoVariavel` — Cópia do enriquecimento sem os `campos` rejeitados.
-- `regerar(resultado: ResultadoExecucao, rejeicoes: set[Rejeicao]) -> dict[str, bytes]` — `{nome do arquivo: bytes}` dos JSONs e do relatório com as rejeições aplicadas.
+- `regerar(resultado: ResultadoExecucao, rejeicoes: set[Rejeicao], censo_html: bytes | None=None) -> dict[str, bytes]` — `{nome do arquivo: bytes}` dos JSONs e do relatório com as rejeições aplicadas.
 - `para_json(rejeicoes: set[Rejeicao], ano: str | None=None) -> bytes` — Arquivo de revisão para guardar e retomar depois.
 - `de_json(conteudo: bytes) -> set[Rejeicao]` — Lê um arquivo de `para_json`. Erro de formato → ValueError com a causa.
 
@@ -916,6 +916,7 @@ Público:
 - `valores_especiais(dicionario: list[dict]) -> list[dict]` — Códigos especiais (pelo rótulo, como nos metadados: D1) e "(.)" de aplicabilidade.
 - `data_de_geracao() -> str` — Hoje, em ISO; `SOURCE_DATE_EPOCH` fixa a data para builds reprodutíveis.
 - `montar_meta(textos: TextosCensoHtml, pesquisa: str, ano: str | None, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], ligacoes: dict | None=None) -> dict` — Bloco `meta` (D20): o que a página mostra no cabeçalho e na página inicial.
+- `retirar_conceitos(pagina: bytes, rejeitados: dict[str, set[str]]) -> bytes` — O censo.html sem o conceito casado das variáveis `{tabela: {variável}}` em `meta.ligacoes`.
 - `gerar_censo_html(destino: Path, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], *, pesquisa: str='escolar', ano: str | None=None, tem_caderno: bool=True, ligacoes: dict | None=None) -> Path` — Grava o censo.html: os quatro blocos de dados, o `meta` e os textos da configuração.
 
 ### [`censo_etl/saidas/metadata_editor.py`](../../censo_etl/saidas/metadata_editor.py)
@@ -1045,7 +1046,7 @@ Público:
 - `artefatos(resultado: ResultadoExecucao) -> dict[str, bytes]` — `{nome no zip: bytes}`: `json/*.json`, censo.html e relatório. Caches ficam de fora.
 - `zip_de(arquivos: dict[str, bytes]) -> bytes` — Zip em memória dos `{nome no zip: bytes}`, na ordem dada.
 - `empacotar(resultado: ResultadoExecucao) -> bytes` — Zip de download: `json/*.json`, censo.html e relatório. Caches ficam de fora.
-- `aplicar_revisao(arquivos: dict[str, bytes], regerados: dict[str, bytes]) -> dict[str, bytes]` — Os artefatos com os JSONs e o relatório regerados pela revisão.
+- `aplicar_revisao(arquivos: dict[str, bytes], regerados: dict[str, bytes]) -> dict[str, bytes]` — Os artefatos com os JSONs, o relatório e o censo.html regerados pela revisão.
 - `mensagem_sucesso(r: ResultadoApp) -> str` — Mensagem da tela de resultado: nº de JSONs, censo.html e duração.
 - `estimar_segundos(tem_caderno: bool, tem_questionarios: bool) -> tuple[float, float]` — Faixa (mínimo, máximo) do tempo de processamento, para avisar antes de começar.
 - `texto_estimativa(tem_caderno: bool, tem_questionarios: bool) -> str` — Frase da estimativa de tempo mostrada antes de processar.

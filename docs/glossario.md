@@ -57,5 +57,5 @@ exata de cada campo está em [especificacao.md](especificacao.md) §7.1.
 | **Apelido** | outro nome de aba que vale como uma tabela conhecida (a tabela larga `microdados_unidade_coleta` = Escola). |
 | **Perfil de edição** | arquivo `.toml` com os ajustes de uma edição (apelidos, marcadores, colunas renomeadas…), gerado pelo Assistente. |
 | **Relatório de casamento** | o CSV com, para cada variável, o conceito, a pergunta e a pontuação atribuídos — para revisar antes de publicar. |
-| **censo.html** | página única, navegável, com o dicionário, o Caderno de Conceitos e os questionários da edição. |
+| **censo.html** | o guia dos microdados: página única, navegável e sem internet, com o dicionário, o Caderno de Conceitos (quando há) e os questionários da edição. Derivado dos documentos do INEP, não publicado por ele. |
 | **Material identificado** | de qual censo é o pacote — Censo Escolar ou Censo da Educação Superior. O ETL descobre sozinho (pelas variáveis do dicionário e, se elas não disserem, pelos nomes dos arquivos) e usa o tratamento de PDF próprio de cada um. "Material não identificado" = tratado como Censo Escolar. |

@@ -35,6 +35,7 @@ from censo_etl.saidas.metadata_editor import anos_coletados, notas_da_tabela, no
 
 TEMPLATE = Path(__file__).parent / "templates" / "censo_template.html"
 MARCADOR = "__APP_DATA__"
+_ABRE_APP_DATA = '<script id="app-data" type="application/json">'
 # Marcadores de texto do template (valores escapados para HTML).
 MARCADORES_TEXTO = ("__TITULO__", "__SUBTITULO__", "__FONTE__", "__NOME_CURTO__", "__MODOS__")
 _MARCADORES_RE = re.compile("|".join(re.escape(m) for m in (*MARCADORES_TEXTO, MARCADOR)))
@@ -168,6 +169,33 @@ def montar_meta(textos: TextosCensoHtml, pesquisa: str, ano: str | None, conceit
     }
 
 
+def retirar_conceitos(pagina: bytes, rejeitados: dict[str, set[str]]) -> bytes:
+    """O censo.html sem o conceito casado das variáveis `{tabela: {variável}}` em `meta.ligacoes`.
+
+    Para a revisão manual (D15): o conceito rejeitado não aparece mais no
+    cartão da variável. Os quatro blocos de dados saem byte a byte iguais."""
+    texto = pagina.decode("utf-8")
+    inicio = texto.find(_ABRE_APP_DATA)
+    fim = texto.find("</script>", inicio)
+    if inicio < 0 or fim < 0 or not rejeitados:
+        return pagina
+    inicio += len(_ABRE_APP_DATA)
+    dados = json.loads(texto[inicio:fim].replace("<\\/", "</"))
+    ligados = dados.get("meta", {}).get("ligacoes", {}).get("conceitos", {})
+    for tabela, variaveis in rejeitados.items():
+        mapa = ligados.get(tabela, {})
+        for variavel in variaveis:
+            mapa.pop(variavel, None)
+        if tabela in ligados and not mapa:
+            del ligados[tabela]
+    return (texto[:inicio] + _serializar(dados) + texto[fim:]).encode("utf-8")
+
+
+def _serializar(dados: dict) -> str:
+    # "</" escapado para o JSON não fechar o <script> antes da hora.
+    return json.dumps(dados, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+
 def _botoes_de_modo(modos: tuple[ModoCensoHtml, ...]) -> str:
     return "".join(
         f'<button type="button" class="mode-btn" data-mode="{html.escape(m.chave)}" '
@@ -199,8 +227,7 @@ def gerar_censo_html(
     # `meta` por último: o comparador de paridade confere os bytes do que vem antes.
     dados = {"conceitos": conceitos, "quadros": quadros,
              "questionarios": questionarios, "dicionario": dicionario, "meta": meta}
-    # "</" escapado para o JSON não fechar o <script> antes da hora.
-    texto = json.dumps(dados, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    texto = _serializar(dados)
     valores = {
         "__TITULO__": html.escape(meta["titulo"]),
         "__SUBTITULO__": html.escape(textos.subtitulo),

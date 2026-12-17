@@ -91,8 +91,8 @@ registra "Material identificado: …", coleta os avisos do log e chama `censo_et
 | 2 | `despacho.py:tratador_para` | o módulo de PDF do material (`leitores/pdf/ceb` ou `leitores/pdf/ces`; D19) |
 | 3 | `pipeline.py:_localizar_questionarios` | um ou mais PDFs por tabela (`insumos/pacote.py:localizar_questionarios`) |
 | 4 | `pipeline.py:_ler_caderno` | duas leituras do Caderno pelo módulo, cada uma com cache (`cache.py:impressao_digital`); material sem Caderno passa por `pipeline.py:_sem_caderno` |
-| 5 | `pipeline.py:_censo_html` | grava o `censo.html` com tudo, sem recorte |
-| 6 | `pipeline.py:_casar_conceitos` | `var_concept` de todas as tabelas (`casamento.py:mapear_conceitos_por_variavel`) |
+| 5 | `pipeline.py:_casar_conceitos` | `var_concept` de todas as tabelas (`casamento.py:mapear_conceitos_por_variavel`); vem antes do HTML porque o cartão de cada variável mostra o conceito |
+| 6 | `pipeline.py:_censo_html` | grava o `censo.html` com tudo, sem recorte (`saidas/censo_html.py:gerar_censo_html`, com `ano`, `tem_caderno` e as ligações) |
 | 7 | `pipeline.py:_processar_tabela` | por tabela do recorte: casa as questões (`pipeline.py:enriquecer`), grava o JSON (`metadata_editor.py:gravar_json`), monta as linhas do relatório e avisa o que faltou |
 | 8 | `relatorio.py:gravar_relatorio` | o CSV de casamento |
 

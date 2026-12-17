@@ -11,6 +11,7 @@ from censo_etl.analise.comparacao_edicoes import ALTERADA, DESCONTINUADA, NOVA, 
 from censo_etl.analise.qualidade import json_da_variavel, linhas_variaveis, menor_pontuacao, qualidade
 from censo_etl.analise.revisao import CONCEITO, QUESTAO, Rejeicao, de_json, para_json, regerar
 from censo_etl.pipeline import gerar_metadados
+from censo_etl.saidas.censo_html import gerar_censo_html, montar_dicionario, montar_ligacoes
 from censo_etl.servico import (
     ResultadoApp,
     aplicar_revisao,
@@ -141,3 +142,27 @@ def test_estimativa_e_resumo(resultado):
                        avisos_processamento=["x: nenhuma questão"])
     texto = resumo_para_copiar(app, "2025", ["escola"])
     assert "Edição: 2025" in texto and "- Tabela de Escola: 2 variáveis" in texto and "Caderno ausente" in texto
+
+
+def test_revisao_tira_do_censo_html_o_conceito_rejeitado(resultado, tmp_path):
+    # A página mostra o conceito casado de cada variável (D20); rejeitado, ele sai dela.
+    resultado.censo_html = gerar_censo_html(
+        tmp_path / "saida" / "ceb2025_censo.html", [], [], [], montar_dicionario({"escola": resultado.tabelas[0].tabela}),
+        ano="2025", ligacoes=montar_ligacoes({}, {"escola": {"TP_DEPENDENCIA": {"conceito": "DEPENDÊNCIA"}}}))
+    original = resultado.censo_html.read_bytes()
+
+    def ligados(pagina: bytes) -> dict:
+        texto = pagina.decode("utf-8").split('<script id="app-data" type="application/json">')[1].split("</script>")[0]
+        return json.loads(texto.replace("<\\/", "</"))["meta"]["ligacoes"]["conceitos"]
+
+    assert ligados(original) == {"escola": {"TP_DEPENDENCIA": "DEPENDÊNCIA"}}
+    # Só a questão rejeitada: a página não é regerada.
+    assert resultado.censo_html.name not in regerar(resultado, {Rejeicao("escola", "TP_DEPENDENCIA", QUESTAO)},
+                                                    original)
+    revisado = regerar(resultado, {Rejeicao("escola", "TP_DEPENDENCIA", CONCEITO)}, original)
+    pagina = revisado["ceb2025_censo.html"]
+    assert ligados(pagina) == {}
+    # Os quatro blocos de dados (e todo o resto da página) seguem os mesmos bytes.
+    assert pagina.split(b',"meta":')[0] == original.split(b',"meta":')[0]
+    arquivos = aplicar_revisao({"ceb2025_censo.html": original}, revisado)
+    assert arquivos["ceb2025_censo.html"] == pagina
