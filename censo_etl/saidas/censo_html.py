@@ -36,7 +36,7 @@ from censo_etl.saidas.metadata_editor import anos_coletados, notas_da_tabela, no
 TEMPLATE = Path(__file__).parent / "templates" / "censo_template.html"
 MARCADOR = "__APP_DATA__"
 # Marcadores de texto do template (valores escapados para HTML).
-MARCADORES_TEXTO = ("__TITULO__", "__SUBTITULO__", "__FONTE__", "__NOME_CURTO__", "__UNIDADE__", "__MODOS__")
+MARCADORES_TEXTO = ("__TITULO__", "__SUBTITULO__", "__FONTE__", "__NOME_CURTO__", "__MODOS__")
 _MARCADORES_RE = re.compile("|".join(re.escape(m) for m in (*MARCADORES_TEXTO, MARCADOR)))
 # Valores especiais distintos listados na legenda da página inicial.
 _MAXIMO_VALORES_ESPECIAIS = 12
@@ -84,6 +84,18 @@ def modos_da_pagina(textos: TextosCensoHtml, tem_caderno: bool) -> tuple[ModoCen
     return tuple(m for m in textos.modos if tem_caderno or m.chave not in MODOS_DO_CADERNO)
 
 
+def montar_ligacoes(questionarios_por_tabela: dict[str, list[str]],
+                   conceitos: dict[str, dict[str, dict]]) -> dict:
+    """`meta.ligacoes`: os questionários de cada tabela (ids do bloco `questionarios`)
+    e o conceito casado a cada variável (`{tabela: {variável: título}}`, o mesmo
+    de `var_concept`). Só o que existe entra."""
+    return {
+        "questionarios": {t: ids for t, ids in questionarios_por_tabela.items() if ids},
+        "conceitos": {t: {v: c.get("conceito", "") for v, c in mapa.items() if c and c.get("conceito")}
+                      for t, mapa in conceitos.items() if mapa},
+    }
+
+
 def contagens(conceitos: list[dict], quadros: list[dict], questionarios: list[dict],
               dicionario: list[dict]) -> dict[str, int]:
     """`meta.contagens`: o tamanho de cada bloco de dados."""
@@ -100,25 +112,31 @@ def contagens(conceitos: list[dict], quadros: list[dict], questionarios: list[di
 def valores_especiais(dicionario: list[dict]) -> list[dict]:
     """Códigos especiais (pelo rótulo, como nos metadados: D1) e "(.)" de aplicabilidade.
 
-    Para a legenda da página inicial: cada código distinto, quantas variáveis o
-    usam e a natureza (`config/valores_especiais.toml`), dos mais usados aos menos."""
+    Para a legenda da página inicial: um item por código e natureza
+    (`config/valores_especiais.toml`), com o rótulo mais comum, quantas outras
+    redações do rótulo existem e quantas variáveis usam o código; dos mais
+    usados aos menos."""
     achados: dict[tuple[str, str], dict] = {}
     nao_aplicavel = 0
     for tabela in dicionario:
         for v in tabela["variaveis"]:
             for c in v["categorias"]:
                 if tipo := classificar_codigo_especial(c["rotulo"]):
-                    item = achados.setdefault((c["valor"], c["rotulo"]), {
-                        "valor": c["valor"], "rotulo": c["rotulo"], "tipo": tipo,
-                        "natureza": frase_por_tipo(tipo), "variaveis": 0})
-                    item["variaveis"] += 1
+                    item = achados.setdefault((c["valor"], tipo), {"valor": c["valor"], "tipo": tipo, "rotulos": {}})
+                    item["rotulos"][c["rotulo"]] = item["rotulos"].get(c["rotulo"], 0) + 1
             if any(str(a).lstrip().startswith("(.)") for a in v["aplicabilidade"] or ()):
                 nao_aplicavel += 1
-    lista = sorted(achados.values(), key=lambda i: (-i["variaveis"], i["valor"], i["rotulo"]))
+    lista = []
+    for item in achados.values():
+        rotulos = sorted(item["rotulos"].items(), key=lambda r: (-r[1], r[0]))
+        lista.append({"valor": item["valor"], "rotulo": rotulos[0][0], "outros_rotulos": len(rotulos) - 1,
+                      "tipo": item["tipo"], "natureza": frase_por_tipo(item["tipo"]),
+                      "variaveis": sum(n for _, n in rotulos)})
+    lista.sort(key=lambda i: (-i["variaveis"], i["valor"]))
     lista = lista[:_MAXIMO_VALORES_ESPECIAIS]
     if nao_aplicavel:
-        lista.append({"valor": "(.)", "rotulo": "Não aplicável", "tipo": "nao_aplicavel",
-                      "natureza": "a variável não se aplica à unidade (o campo fica vazio)",
+        lista.append({"valor": "(.)", "rotulo": "Não aplicável", "outros_rotulos": 0, "tipo": "nao_aplicavel",
+                      "natureza": "a variável não se aplica à unidade; o dicionário marca esses casos com (.)",
                       "variaveis": nao_aplicavel})
     return lista
 
@@ -131,7 +149,8 @@ def data_de_geracao() -> str:
 
 
 def montar_meta(textos: TextosCensoHtml, pesquisa: str, ano: str | None, conceitos: list[dict],
-                quadros: list[dict], questionarios: list[dict], dicionario: list[dict]) -> dict:
+                quadros: list[dict], questionarios: list[dict], dicionario: list[dict],
+                ligacoes: dict | None = None) -> dict:
     """Bloco `meta` (D20): o que a página mostra no cabeçalho e na página inicial."""
     return {
         "pesquisa": pesquisa,
@@ -145,6 +164,7 @@ def montar_meta(textos: TextosCensoHtml, pesquisa: str, ano: str | None, conceit
         "versao_etl": VERSAO,
         "contagens": contagens(conceitos, quadros, questionarios, dicionario),
         "valores_especiais": valores_especiais(dicionario),
+        "ligacoes": ligacoes or {"questionarios": {}, "conceitos": {}},
     }
 
 
@@ -165,16 +185,17 @@ def gerar_censo_html(
     pesquisa: str = "escolar",
     ano: str | None = None,
     tem_caderno: bool = True,
+    ligacoes: dict | None = None,
 ) -> Path:
     """Grava o censo.html: os quatro blocos de dados, o `meta` e os textos da configuração.
 
     `ano` é a edição (a do prefixo `ceb2025_…`); `tem_caderno`, o do módulo de
-    PDF do material (`TratadorMaterial.tem_caderno`)."""
+    PDF do material (`TratadorMaterial.tem_caderno`); `ligacoes`, de `montar_ligacoes`."""
     template = TEMPLATE.read_text(encoding="utf-8")
     if MARCADOR not in template:
         raise ValueError(f"Marcador {MARCADOR!r} não encontrado em {TEMPLATE}.")
     textos = ativa().textos.censo_html
-    meta = montar_meta(textos, pesquisa, ano, conceitos, quadros, questionarios, dicionario)
+    meta = montar_meta(textos, pesquisa, ano, conceitos, quadros, questionarios, dicionario, ligacoes)
     # `meta` por último: o comparador de paridade confere os bytes do que vem antes.
     dados = {"conceitos": conceitos, "quadros": quadros,
              "questionarios": questionarios, "dicionario": dicionario, "meta": meta}
@@ -185,7 +206,6 @@ def gerar_censo_html(
         "__SUBTITULO__": html.escape(textos.subtitulo),
         "__FONTE__": html.escape(textos.fonte),
         "__NOME_CURTO__": html.escape(textos.nome_curto),
-        "__UNIDADE__": html.escape(textos.unidade),
         "__MODOS__": _botoes_de_modo(modos_da_pagina(textos, tem_caderno)),
         MARCADOR: texto,
     }

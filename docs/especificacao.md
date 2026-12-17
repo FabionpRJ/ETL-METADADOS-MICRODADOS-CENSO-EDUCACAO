@@ -411,8 +411,15 @@ padrão (a paridade compara só elas: `tests/comparacao.py:comparar_app_data`).
 achados nas categorias (pelo rótulo, como em D1) e o "(.) Não aplicável", para
 a legenda da página inicial. `gerado_em` respeita `SOURCE_DATE_EPOCH`.
 
-Cada modo da página só aparece se sua fonte veio preenchida; a página abre no
-primeiro disponível.
+Cada modo da página só aparece se sua fonte veio preenchida; a página abre em
+"Sobre este guia" (fontes, um cartão por tabela, como ler uma variável e a
+legenda dos valores especiais). O endereço guarda modo, aba, variável, busca e
+filtros (`#dicionario/aluno/TP_COR_RACA`, `#dicionario/aluno?q=cor&tipo=Num`),
+então um link leva direto ao mesmo ponto. O dicionário desenha só a tabela
+ativa, em lotes de 150 cartões, e monta o corpo de cada cartão na primeira vez
+que ele abre; a busca ignora acentos e espera 150 ms depois da última tecla.
+A página não carrega nada da rede: fontes do sistema, sem `@import` nem link
+externo.
 
 Na saída completa, `notas` de cada variável traz também a observação, os
 textos fora das colunas, os destaques e as outras marcações da matriz

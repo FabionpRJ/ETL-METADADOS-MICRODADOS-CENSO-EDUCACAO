@@ -911,11 +911,12 @@ Público:
 - `montar_dicionario(tabelas: dict[str, TabelaDicionario]) -> list[dict]` — Bloco `dicionario`: uma entrada por aba, com as variáveis como estão na planilha.
 - `montar_questionario(tabela: str, pdf: Path, perguntas: list[dict]) -> dict` — Título = nome do arquivo sem o ano final ("Turma 2025" → "Turma").
 - `modos_da_pagina(textos: TextosCensoHtml, tem_caderno: bool) -> tuple[ModoCensoHtml, ...]` — Os botões de modo da configuração, sem os do Caderno quando o material não o tem.
+- `montar_ligacoes(questionarios_por_tabela: dict[str, list[str]], conceitos: dict[str, dict[str, dict]]) -> dict` — `meta.ligacoes`: os questionários de cada tabela (ids do bloco `questionarios`) e o conceito casado a cada variável (`{tabela: {variável: título}}`, o mesmo de `var_concept`). Só o que existe entra.
 - `contagens(conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict]) -> dict[str, int]` — `meta.contagens`: o tamanho de cada bloco de dados.
 - `valores_especiais(dicionario: list[dict]) -> list[dict]` — Códigos especiais (pelo rótulo, como nos metadados: D1) e "(.)" de aplicabilidade.
 - `data_de_geracao() -> str` — Hoje, em ISO; `SOURCE_DATE_EPOCH` fixa a data para builds reprodutíveis.
-- `montar_meta(textos: TextosCensoHtml, pesquisa: str, ano: str | None, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict]) -> dict` — Bloco `meta` (D20): o que a página mostra no cabeçalho e na página inicial.
-- `gerar_censo_html(destino: Path, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], *, pesquisa: str='escolar', ano: str | None=None, tem_caderno: bool=True) -> Path` — Grava o censo.html: os quatro blocos de dados, o `meta` e os textos da configuração.
+- `montar_meta(textos: TextosCensoHtml, pesquisa: str, ano: str | None, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], ligacoes: dict | None=None) -> dict` — Bloco `meta` (D20): o que a página mostra no cabeçalho e na página inicial.
+- `gerar_censo_html(destino: Path, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], *, pesquisa: str='escolar', ano: str | None=None, tem_caderno: bool=True, ligacoes: dict | None=None) -> Path` — Grava o censo.html: os quatro blocos de dados, o `meta` e os textos da configuração.
 
 ### [`censo_etl/saidas/metadata_editor.py`](../../censo_etl/saidas/metadata_editor.py)
 

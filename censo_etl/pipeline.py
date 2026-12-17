@@ -55,7 +55,12 @@ from censo_etl.leitores.material import Identificacao, identificar_material
 from censo_etl.leitores.pdf.comum.leitor import LeitorQuestionarios
 from censo_etl.leitores.pdf.contrato import FontesCaderno, TratadorMaterial
 from censo_etl.leitores.pdf.despacho import tratador_para
-from censo_etl.saidas.censo_html import gerar_censo_html, montar_dicionario, montar_questionario
+from censo_etl.saidas.censo_html import (
+    gerar_censo_html,
+    montar_dicionario,
+    montar_ligacoes,
+    montar_questionario,
+)
 from censo_etl.saidas.metadata_editor import EnriquecimentoVariavel, gravar_json
 from censo_etl.saidas.relatorio import LinhaRelatorio, gravar_relatorio
 
@@ -236,9 +241,11 @@ def _executar(
                else _sem_caderno(caminho_caderno, tratador))
 
     etapas.avancar(_FRACAO_CADERNO, "Lendo os questionários e gerando o censo.html")
-    resultado.censo_html = _censo_html(pasta_saida, ano, todas, caderno, pdfs_por_tabela, leitor,
-                                       gerar_html, incluir_questionarios, pesquisa, tratador.tem_caderno)
+    # Os conceitos casam antes do censo.html, que mostra o conceito de cada variável.
     conceitos, pontos_conceito = _casar_conceitos(todas, caderno) if tratador.tem_caderno else ({}, {})
+    resultado.censo_html = _censo_html(pasta_saida, ano, todas, caderno, pdfs_por_tabela, leitor,
+                                       gerar_html, incluir_questionarios, pesquisa, tratador.tem_caderno,
+                                       conceitos)
 
     linhas_relatorio: list[LinhaRelatorio] = []
     for i, (chave, tabela) in enumerate(alvo.items()):
@@ -275,16 +282,21 @@ def _registrar_inicio(caminho_dicionario: Path, ano: str | None) -> None:
 def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: FontesCaderno,
                 pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios,
                 gerar_html: bool, incluir_questionarios: bool, pesquisa: str,
-                tem_caderno: bool) -> Path | None:
+                tem_caderno: bool, conceitos: dict[str, dict[str, dict]]) -> Path | None:
     """Questionários estruturados (lidos mesmo sem HTML: aquecem o leitor) e o censo.html."""
-    questionarios_html = _questionarios_html(pdfs_por_tabela, leitor) if incluir_questionarios else []
+    ids_por_pdf: dict[str, str] = {}
+    questionarios_html = (_questionarios_html(pdfs_por_tabela, leitor, ids_por_pdf)
+                          if incluir_questionarios else [])
     if not incluir_questionarios:
         log.info("  Questionários (PDF) não serão incluídos no censo.html.")
     if not gerar_html:
         log.info("  Geração de censo.html desativada pelo usuário.")
         return None
+    ligacoes = montar_ligacoes(
+        {chave: [ids_por_pdf[p.name] for p in pdfs if p.name in ids_por_pdf]
+         for chave, pdfs in pdfs_por_tabela.items()}, conceitos)
     return _gravar_censo_html(pasta_saida / nome_censo_html(ano), caderno, questionarios_html,
-                              montar_dicionario(todas), pesquisa, ano, tem_caderno)
+                              montar_dicionario(todas), pesquisa, ano, tem_caderno, ligacoes)
 
 
 def _casar_conceitos(todas: dict, caderno: FontesCaderno) -> tuple[dict, dict[str, dict[str, float]]]:
@@ -393,8 +405,11 @@ def _sem_caderno(caminho: Path | None, tratador: TratadorMaterial) -> FontesCade
     return FontesCaderno({}, [], [])
 
 
-def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios) -> list[dict]:
-    """Um bloco por PDF (o de Turma serve duas tabelas e aparece uma vez)."""
+def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios,
+                        ids_por_pdf: dict[str, str] | None = None) -> list[dict]:
+    """Um bloco por PDF (o de Turma serve duas tabelas e aparece uma vez).
+
+    `ids_por_pdf`, se dado, recebe `{nome do PDF: id do bloco}`."""
     blocos, vistos = [], set()
     for chave, pdfs in pdfs_por_tabela.items():
         for i, pdf in enumerate(pdfs):
@@ -403,6 +418,8 @@ def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQu
             vistos.add(pdf.name)
             if perguntas := leitor.perguntas(pdf):
                 blocos.append(montar_questionario(chave if i == 0 else f"{chave}_{i + 1}", pdf, perguntas))
+                if ids_por_pdf is not None:
+                    ids_por_pdf[pdf.name] = blocos[-1]["id"]
     if blocos:
         log.info("  Questionários estruturados: %d pergunta(s) em %d questionário(s).",
                  sum(len(b["perguntas"]) for b in blocos), len(blocos))
@@ -411,14 +428,14 @@ def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQu
 
 def _gravar_censo_html(destino: Path, caderno: FontesCaderno,
                        questionarios: list[dict], dicionario: list[dict], pesquisa: str,
-                       ano: str | None, tem_caderno: bool) -> Path | None:
+                       ano: str | None, tem_caderno: bool, ligacoes: dict) -> Path | None:
     if not (caderno.conceitos or caderno.quadros or questionarios or dicionario):
         log.warning("Nenhuma fonte disponível; censo.html não será gerado.")
         return None
     log.info("Gerando censo.html (dicionário + Caderno de Conceitos + questionários)...")
     try:
         caminho = gerar_censo_html(destino, caderno.conceitos, caderno.quadros, questionarios, dicionario,
-                                   pesquisa=pesquisa, ano=ano, tem_caderno=tem_caderno)
+                                   pesquisa=pesquisa, ano=ano, tem_caderno=tem_caderno, ligacoes=ligacoes)
     except Exception as exc:
         log.warning("Não foi possível gerar censo.html: %s", exc)
         return None

@@ -3,368 +3,469 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="ETL de metadados dos censos educacionais (docs/decisoes.md D20)">
 <title>__TITULO__</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script>
+  // Tema antes do primeiro desenho (sem piscar): escolha salva > sistema.
+  (function(){
+    var t = null;
+    try { t = localStorage.getItem('guia-tema'); } catch(e) {}
+    if (t === 'escuro' || t === 'claro') document.documentElement.setAttribute('data-tema', t);
+  })();
+</script>
 <style>
+  /* Sem fontes externas (a página circula fora do app e não usa rede):
+     IBM Plex e Source Serif entram só se estiverem instaladas. */
   :root{
-    --ink:#132A4A;
+    --f-sans:'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --f-serif:'Source Serif 4', 'Source Serif Pro', 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif;
+    --f-mono:'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+    --bar:#132A4A;          /* barra superior */
+    --bar-2:#0F2038;        /* barra de modos */
+    --bar-line:#24395A;
+    --bar-text:#FFFFFF;
+    --bar-mute:#C7D2E0;
+    --bar-mode:#A9BAD2;
+    --ink:#132A4A;          /* títulos */
     --ink-soft:#334B6B;
     --paper:#EEF1F5;
     --card:#FFFFFF;
+    --card-2:#F7F8FA;
+    --hover:#E4E9EF;
     --line:#D7DCE3;
-    --gold:#B8901F;
+    --gold:#B8901F;         /* bordas e acentos */
+    --gold-text:#7F620E;    /* dourado para texto: contraste AA */
     --gold-soft:#F3E7C8;
     --text:#1D2430;
-    --text-mute:#5B6472;
+    --text-mute:#545D6B;
     --focus:#1B5FA8;
+    --link:#1B5FA8;
     --radius:3px;
-    --imp:#9A5B12;
-    --imp-bg:#FBF1E1;
-    --vc:#1B5FA8;
-    --vc-bg:#EAF1FB;
-    --at:#A32E2E;
-    --at-bg:#FBEAEA;
+    --imp:#8A500F; --imp-bg:#FBF1E1; --imp-line:#E8D2AA;
+    --vc:#1B5FA8;  --vc-bg:#EAF1FB;  --vc-line:#C6D9F0;
+    --at:#A32E2E;  --at-bg:#FBEAEA;  --at-line:#EBC6C6;
+    --mark:#F3E7C8; --mark-text:inherit;
+    --sombra:0 1px 3px rgba(19,42,74,.08);
+    --cab-altura:150px;
   }
+  :root[data-tema="escuro"]{
+    --bar:#0B1729; --bar-2:#08111F; --bar-line:#1E3150; --bar-text:#F2F5FA; --bar-mute:#B8C5D8; --bar-mode:#A3B4CC;
+    --ink:#E9EEF6; --ink-soft:#BFCADA; --paper:#0F1A2B; --card:#16243A; --card-2:#1B2B44; --hover:#1F3150;
+    --line:#2C3F5E; --gold:#D2AA3C; --gold-text:#E3C25E; --gold-soft:#4D3F14;
+    --text:#E3E8EF; --text-mute:#A9B5C6; --focus:#86B7F2; --link:#93C0F5;
+    --imp:#F0C27E; --imp-bg:#3A2A12; --imp-line:#5C4420;
+    --vc:#9CC4F4;  --vc-bg:#16304F;  --vc-line:#28507E;
+    --at:#F2A3A3;  --at-bg:#3D1C1F;  --at-line:#6A3035;
+    --mark:#6B5714; --mark-text:#FFFFFF; --sombra:0 1px 3px rgba(0,0,0,.4);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-tema="claro"]){
+      --bar:#0B1729; --bar-2:#08111F; --bar-line:#1E3150; --bar-text:#F2F5FA; --bar-mute:#B8C5D8; --bar-mode:#A3B4CC;
+      --ink:#E9EEF6; --ink-soft:#BFCADA; --paper:#0F1A2B; --card:#16243A; --card-2:#1B2B44; --hover:#1F3150;
+      --line:#2C3F5E; --gold:#D2AA3C; --gold-text:#E3C25E; --gold-soft:#4D3F14;
+      --text:#E3E8EF; --text-mute:#A9B5C6; --focus:#86B7F2; --link:#93C0F5;
+      --imp:#F0C27E; --imp-bg:#3A2A12; --imp-line:#5C4420;
+      --vc:#9CC4F4;  --vc-bg:#16304F;  --vc-line:#28507E;
+      --at:#F2A3A3;  --at-bg:#3D1C1F;  --at-line:#6A3035;
+      --mark:#6B5714; --mark-text:#FFFFFF; --sombra:0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
   body{
-    background:var(--paper);
-    color:var(--text);
-    font-family:'IBM Plex Sans', system-ui, sans-serif;
-    font-size:15px;
-    line-height:1.55;
+    background:var(--paper); color:var(--text);
+    font-family:var(--f-sans); font-size:15px; line-height:1.55;
     -webkit-font-smoothing:antialiased;
   }
-  a{color:var(--focus);}
+  a{color:var(--link);}
+  button{font:inherit; color:inherit;}
   :focus-visible{outline:3px solid var(--focus); outline-offset:2px;}
+  [hidden]{display:none !important;}
+  .sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;}
+  .pular{position:absolute; left:8px; top:-60px; z-index:100; background:var(--card); color:var(--ink); padding:8px 12px; border-radius:var(--radius);}
+  .pular:focus{top:8px;}
 
-  /* ===== Top bar ===== */
-  .topbar{
-    position:sticky; top:0; z-index:30;
-    background:var(--ink);
-    color:#fff;
-    border-bottom:4px solid var(--gold);
-  }
+  /* ===== Cabeçalho ===== */
+  .cabecalho{position:sticky; top:0; z-index:30;}
+  .topbar{background:var(--bar); color:var(--bar-text); border-bottom:4px solid var(--gold);}
   .topbar-inner{
-    max-width:1240px; margin:0 auto;
-    padding:14px 20px 16px;
-    display:flex; flex-wrap:wrap; align-items:flex-end; gap:16px 28px;
+    max-width:1240px; margin:0 auto; padding:14px 20px 14px;
+    display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px 24px;
   }
-  .brand{display:flex; flex-direction:column; gap:2px; margin-right:auto;}
+  .brand{display:flex; flex-direction:column; gap:2px; margin-right:auto; min-width:0;}
   .brand-eyebrow{
-    font-family:'IBM Plex Mono', monospace;
-    font-size:11px; letter-spacing:.14em; text-transform:uppercase;
-    color:var(--gold-soft); opacity:.9;
+    font-family:var(--f-mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--gold-soft);
   }
-  .brand-title{
-    margin:0;
-    font-family:'Source Serif 4', serif;
-    font-weight:700;
-    font-size:22px;
-    line-height:1.2;
-  }
-  .brand-sub{font-size:12.5px; color:#C7D2E0;}
-
+  :root[data-tema="escuro"] .brand-eyebrow{color:#E8D49A;}
+  .brand-title{font-family:var(--f-serif); font-weight:700; font-size:22px; line-height:1.2; margin:0;}
+  .brand-sub{font-size:12.5px; color:var(--bar-mute);}
+  .resumo{font-family:var(--f-mono); font-size:11.5px; color:var(--bar-mute); margin-top:4px;}
+  .busca-area{display:flex; align-items:center; gap:10px; flex:1 1 340px; max-width:520px;}
   .searchwrap{
-    display:flex; align-items:center; gap:8px;
-    background:#fff; border-radius:var(--radius);
-    padding:9px 12px; min-width:260px; flex:1 1 320px; max-width:460px;
+    display:flex; align-items:center; gap:8px; flex:1;
+    background:#fff; border-radius:var(--radius); padding:8px 10px;
   }
-  .searchwrap svg{flex:none; opacity:.55;}
+  .searchwrap svg{flex:none; opacity:.6;}
   .searchwrap input{
-    border:none; outline:none; width:100%;
-    font-family:'IBM Plex Sans', sans-serif; font-size:14.5px; color:var(--text);
+    border:none; outline:none; width:100%; background:transparent;
+    font-family:var(--f-sans); font-size:14.5px; color:#1D2430;
   }
-  .searchwrap input::placeholder{color:#9AA3B0;}
-  .result-count{
-    font-family:'IBM Plex Mono', monospace;
-    font-size:12px; color:#C7D2E0; white-space:nowrap; padding-bottom:9px;
+  .searchwrap input::placeholder{color:#6B7480;}
+  .searchwrap:focus-within{outline:3px solid #86B7F2; outline-offset:1px;}
+  .tecla{font-family:var(--f-mono); font-size:11px; color:#545D6B; border:1px solid #C9D0D9; border-radius:3px; padding:0 5px; flex:none;}
+  .btn-tema{
+    background:transparent; border:1px solid var(--bar-line); color:var(--bar-text);
+    border-radius:var(--radius); padding:7px 10px; cursor:pointer; font-size:12.5px; white-space:nowrap;
   }
+  .btn-tema:hover{border-color:var(--gold);}
 
-  /* ===== Mode switch ===== */
-  .modebar{
-    background:#0F2038; border-bottom:1px solid #24395A;
-  }
+  .modebar{background:var(--bar-2); border-bottom:1px solid var(--bar-line);}
   .modebar-inner{
-    max-width:1240px; margin:0 auto; padding:0 20px; display:flex; gap:4px;
+    max-width:1240px; margin:0 auto; padding:0 20px; display:flex; gap:4px; align-items:stretch;
+    overflow-x:auto; scrollbar-width:thin;
   }
-  .mode-btn{
-    background:none; border:none; cursor:pointer;
-    font-family:'IBM Plex Sans', sans-serif; font-size:13px; font-weight:600;
-    color:#9FB1CB; padding:11px 16px; border-bottom:3px solid transparent;
+  .mode-btn,.home-btn{
+    background:none; border:none; cursor:pointer; white-space:nowrap;
+    font-family:var(--f-sans); font-size:13px; font-weight:600;
+    color:var(--bar-mode); padding:11px 14px; border-bottom:3px solid transparent;
   }
-  .mode-btn.active{color:#fff; border-bottom-color:var(--gold);}
-  .mode-btn:hover{color:#fff;}
+  .mode-btn[aria-pressed="true"],.home-btn[aria-pressed="true"]{color:var(--bar-text); border-bottom-color:var(--gold);}
+  .mode-btn:hover,.home-btn:hover{color:var(--bar-text);}
+  .home-btn{margin-left:auto;}
+  .result-count{
+    font-family:var(--f-mono); font-size:12px; color:var(--bar-mute);
+    white-space:nowrap; align-self:center; padding:0 0 0 12px;
+  }
 
   /* ===== Layout ===== */
-  .layout{
-    max-width:1240px; margin:0 auto;
-    display:grid; grid-template-columns:260px 1fr;
-    gap:0; align-items:start;
-  }
-
-  /* ===== Tabs (binder dividers) ===== */
+  .layout{max-width:1240px; margin:0 auto; display:grid; grid-template-columns:260px minmax(0,1fr); align-items:start;}
+  .layout.sem-abas{grid-template-columns:minmax(0,1fr);}
   .tabs{
-    position:sticky; top:129px;
-    padding:22px 14px 40px 20px;
-    display:flex; flex-direction:column; gap:2px;
-    max-height:calc(100vh - 129px); overflow-y:auto;
+    position:sticky; top:var(--cab-altura);
+    padding:22px 14px 40px 20px; display:flex; flex-direction:column; gap:2px;
+    max-height:calc(100vh - var(--cab-altura)); overflow-y:auto;
   }
   .tabs-label{
-    font-family:'IBM Plex Mono', monospace;
-    font-size:10.5px; letter-spacing:.12em; text-transform:uppercase;
-    color:var(--text-mute); margin:16px 0 8px 2px;
+    font-family:var(--f-mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--text-mute); margin:0 0 8px 2px;
   }
-  .tabs-label:first-child{margin-top:0;}
   .tab-btn{
-    display:flex; align-items:baseline; gap:8px;
-    text-align:left; background:none; border:none; cursor:pointer;
-    font-family:'IBM Plex Sans', sans-serif;
-    color:var(--ink-soft);
-    padding:8px 10px;
-    border-left:3px solid transparent;
-    font-size:13px;
-    line-height:1.35;
-    border-radius:0 var(--radius) var(--radius) 0;
-    width:100%;
+    display:flex; align-items:baseline; gap:8px; text-align:left; background:none; border:none; cursor:pointer;
+    color:var(--ink-soft); padding:8px 10px; border-left:3px solid transparent; font-size:13px; line-height:1.35;
+    border-radius:0 var(--radius) var(--radius) 0; width:100%;
   }
-  .tab-btn .n{
-    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--text-mute);
-    margin-left:auto; flex:none;
+  .tab-btn .n{font-family:var(--f-mono); font-size:11px; color:var(--text-mute); margin-left:auto; flex:none;}
+  .tab-btn:hover{background:var(--hover);}
+  .tab-btn[aria-selected="true"]{
+    background:var(--card); border-left-color:var(--gold); color:var(--ink); font-weight:600; box-shadow:var(--sombra);
   }
-  .tab-btn:hover{background:#E4E9EF;}
-  .tab-btn.active{
-    background:#fff;
-    border-left-color:var(--gold);
-    color:var(--ink);
-    font-weight:600;
-    box-shadow:0 1px 3px rgba(19,42,74,.08);
-  }
-  .tab-btn.active .n{color:var(--gold);}
+  .tab-btn[aria-selected="true"] .n{color:var(--gold-text);}
+  .tab-btn.vazia{opacity:.6;}
 
-  /* ===== Main content ===== */
   main{padding:22px 20px 80px 18px; min-width:0;}
-
-  .toolbar{
-    display:flex; align-items:center; justify-content:space-between;
-    gap:12px; margin-bottom:14px; flex-wrap:wrap;
-  }
-  .section-heading{
-    font-family:'Source Serif 4', serif;
-    font-size:20px; font-weight:600; color:var(--ink);
-  }
-  .toolbar-actions{display:flex; gap:8px;}
+  .toolbar{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; flex-wrap:wrap;}
+  .section-heading{font-family:var(--f-serif); font-size:20px; font-weight:600; color:var(--ink); margin:0;}
+  .toolbar-actions{display:flex; gap:8px; flex-wrap:wrap;}
   .btn-ghost{
-    font-family:'IBM Plex Mono', monospace; font-size:11.5px; letter-spacing:.03em;
-    background:#fff; border:1px solid var(--line); color:var(--ink-soft);
+    font-family:var(--f-mono); font-size:11.5px; letter-spacing:.03em;
+    background:var(--card); border:1px solid var(--line); color:var(--ink-soft);
     padding:6px 10px; border-radius:var(--radius); cursor:pointer;
   }
   .btn-ghost:hover{border-color:var(--ink-soft); color:var(--ink);}
+  .btn-link{background:none; border:none; padding:0; color:var(--link); text-decoration:underline; cursor:pointer; font-size:inherit;}
+
+  .filtros{
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 0 14px;
+    padding:10px 12px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    font-size:13px; color:var(--ink-soft);
+  }
+  .filtros label{display:flex; align-items:center; gap:6px;}
+  .filtros select{
+    font:inherit; color:var(--text); background:var(--card-2); border:1px solid var(--line);
+    border-radius:var(--radius); padding:4px 6px;
+  }
+  .filtros .acoes{margin-left:auto; display:flex; gap:8px; flex-wrap:wrap;}
 
   .group-title{
-    font-family:'IBM Plex Mono', monospace;
-    font-size:11px; letter-spacing:.1em; text-transform:uppercase;
-    color:var(--gold); margin:26px 0 8px; padding-bottom:6px;
-    border-bottom:1px solid var(--line);
+    font-family:var(--f-mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--gold-text); margin:26px 0 8px; padding-bottom:6px; border-bottom:1px solid var(--line);
   }
   .group-title:first-child{margin-top:0;}
 
-  /* ===== Concept card ===== */
+  /* ===== Cartões ===== */
   .card{
-    background:var(--card);
-    border:1px solid var(--line);
-    border-left:3px solid var(--line);
-    border-radius:var(--radius);
-    margin-bottom:8px;
-    overflow:hidden;
-    transition:border-left-color .15s ease;
+    background:var(--card); border:1px solid var(--line); border-left:3px solid var(--line);
+    border-radius:var(--radius); margin-bottom:8px; overflow:hidden;
+    scroll-margin-top:calc(var(--cab-altura) + 12px);
   }
   .card.open{border-left-color:var(--gold);}
+  .card.alvo{box-shadow:0 0 0 3px var(--gold-soft);}
   .card-head{
-    width:100%; display:flex; align-items:center; gap:12px;
-    background:none; border:none; text-align:left; cursor:pointer;
-    padding:13px 16px;
-    font-family:'Source Serif 4', serif;
+    width:100%; display:flex; align-items:center; gap:10px; flex-wrap:nowrap;
+    background:none; border:none; text-align:left; cursor:pointer; padding:12px 16px;
+    font-family:var(--f-serif); color:var(--text);
   }
-  .card-head:hover{background:#F7F8FA;}
+  .card-head:hover{background:var(--card-2);}
   .chevron{
-    flex:none; width:9px; height:9px;
-    border-right:2px solid var(--ink-soft); border-bottom:2px solid var(--ink-soft);
+    flex:none; width:9px; height:9px; border-right:2px solid var(--ink-soft); border-bottom:2px solid var(--ink-soft);
     transform:rotate(-45deg); transition:transform .15s ease; margin-right:2px;
   }
   .card.open .chevron{transform:rotate(45deg);}
-  .term{
-    font-weight:600; font-size:15.5px; color:var(--ink); line-height:1.35;
-  }
+  .term{font-weight:600; font-size:15.5px; color:var(--ink); line-height:1.35;}
   .badge-count{
-    font-family:'IBM Plex Mono', monospace; font-size:10.5px; color:var(--text-mute);
-    background:#EEF1F5; border-radius:10px; padding:1px 8px; margin-left:4px; flex:none;
+    font-family:var(--f-mono); font-size:10.5px; color:var(--text-mute);
+    background:var(--paper); border-radius:10px; padding:1px 8px; margin-left:4px; flex:none;
   }
-  mark{background:var(--gold-soft); color:inherit; border-radius:2px; padding:0 1px;}
-
-  .card-body{
-    display:none;
-    padding:2px 20px 20px 37px;
-  }
+  mark{background:var(--mark); color:var(--mark-text); border-radius:2px; padding:0 1px;}
+  .card-body{display:none; padding:4px 20px 18px 37px;}
   .card.open .card-body{display:block;}
   .def-text{
-    margin:0 0 14px; max-width:74ch;
-    font-size:14.5px; color:var(--text);
-    padding-left:14px;
-    border-left:2px solid var(--line);
+    margin:0 0 14px; max-width:74ch; font-size:14.5px; color:var(--text);
+    padding-left:14px; border-left:2px solid var(--line); white-space:pre-line;
   }
   .def-text:last-child{margin-bottom:0;}
-
   .cat-heading{
-    font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:.08em;
-    text-transform:uppercase; color:var(--text-mute); margin:16px 0 8px;
+    font-family:var(--f-mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--text-mute); margin:16px 0 8px;
   }
   .cat-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px;}
-  .cat-item{
-    background:#F7F8FA; border:1px solid var(--line); border-radius:var(--radius);
-    padding:9px 12px;
-  }
+  .cat-item{background:var(--card-2); border:1px solid var(--line); border-radius:var(--radius); padding:9px 12px;}
   .cat-name{font-weight:600; color:var(--ink); font-size:13.5px; display:block; margin-bottom:2px;}
   .cat-desc{font-size:13.5px; color:var(--text); max-width:70ch;}
-
   .callout{
-    border-radius:var(--radius); padding:10px 13px; margin:10px 0 0;
-    font-size:13.5px; max-width:70ch; border:1px solid transparent;
+    border-radius:var(--radius); padding:10px 13px; margin:10px 0 0; font-size:13.5px; max-width:74ch;
+    border:1px solid transparent; white-space:pre-line;
   }
-  .callout:first-of-type{margin-top:16px;}
   .callout-label{
-    font-family:'IBM Plex Mono', monospace; font-size:10px; letter-spacing:.08em;
-    text-transform:uppercase; font-weight:600; display:block; margin-bottom:3px;
+    font-family:var(--f-mono); font-size:10px; letter-spacing:.08em; text-transform:uppercase;
+    font-weight:600; display:block; margin-bottom:3px;
   }
-  .callout.tipo-importante{background:var(--imp-bg); border-color:#E8D2AA;}
+  .callout.tipo-importante{background:var(--imp-bg); border-color:var(--imp-line);}
   .callout.tipo-importante .callout-label{color:var(--imp);}
-  .callout.tipo-vocesabia{background:var(--vc-bg); border-color:#C6D9F0;}
+  .callout.tipo-vocesabia{background:var(--vc-bg); border-color:var(--vc-line);}
   .callout.tipo-vocesabia .callout-label{color:var(--vc);}
-  .callout.tipo-atencao{background:var(--at-bg); border-color:#EBC6C6;}
+  .callout.tipo-atencao{background:var(--at-bg); border-color:var(--at-line);}
   .callout.tipo-atencao .callout-label{color:var(--at);}
+  .empty-state{text-align:center; padding:50px 20px; color:var(--text-mute); font-family:var(--f-serif); font-size:16px;}
+  .dica{font-size:13.5px; color:var(--text-mute); margin:0 0 14px; max-width:80ch;}
 
-  .empty-state{
-    text-align:center; padding:60px 20px; color:var(--text-mute);
-    font-family:'Source Serif 4', serif; font-size:16px;
-  }
-
-  /* ===== Dicionário de variáveis ===== */
-  .dic-intro{
-    font-size:13.5px; color:var(--text-mute); margin-bottom:14px; max-width:80ch;
-  }
-  .var-name{
-    font-family:'IBM Plex Mono', monospace; font-weight:600;
-    font-size:13px; color:var(--ink); flex:none;
-  }
+  /* ===== Variável ===== */
+  .var-name{font-family:var(--f-mono); font-weight:600; font-size:13px; color:var(--ink); flex:none;}
   .var-desc{
-    font-size:14px; color:var(--text); line-height:1.35;
+    font-size:14px; color:var(--text); line-height:1.35; font-family:var(--f-sans);
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; flex:1;
   }
-  .var-meta{
-    display:flex; flex-wrap:wrap; gap:6px; margin:0 0 14px;
-  }
-  .var-chip{
-    font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:.03em;
-    color:var(--ink-soft); background:#EEF1F5; border-radius:10px; padding:2px 9px;
-  }
-  .var-chip b{color:var(--ink); font-weight:600;}
-
-  /* ===== Quadros (reference tables) ===== */
-  .quadro-intro{
-    font-size:13.5px; color:var(--text-mute); margin-bottom:14px; max-width:80ch;
-  }
-  table.quadro{
-    width:100%; border-collapse:collapse; background:#fff;
-    border:1px solid var(--line); font-size:13.5px;
-  }
-  table.quadro thead th{
-    text-align:left; background:var(--ink); color:#fff;
-    font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:.06em;
-    text-transform:uppercase; padding:9px 12px; position:sticky; top:129px;
-  }
-  table.quadro td{
-    padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top;
-  }
-  table.quadro td.col-code{
-    font-family:'IBM Plex Mono', monospace; font-size:12.5px; color:var(--ink-soft);
+  .selos{display:flex; gap:4px; flex:none;}
+  .selo{
+    font-family:var(--f-mono); font-size:10.5px; letter-spacing:.02em; line-height:1.6;
+    color:var(--ink-soft); background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:0 7px;
     white-space:nowrap;
   }
-  table.quadro tbody tr:hover{background:#F7F8FA;}
-  table.quadro tbody tr:nth-child(even){background:#FAFBFC;}
-  table.quadro tbody tr:nth-child(even):hover{background:#F0F2F5;}
-
-  /* ===== Questionários (PDF) ===== */
-  .quest-intro{
-    font-size:13.5px; color:var(--text-mute); margin-bottom:14px; max-width:80ch;
+  .selo b{color:var(--ink); font-weight:600;}
+  .selo-alerta{color:var(--at); background:var(--at-bg); border-color:var(--at-line);}
+  .var-meta{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:6px 0 12px;}
+  .tempo{display:flex; align-items:center; gap:8px; font-family:var(--f-mono); font-size:11px; color:var(--text-mute);}
+  .tempo-barra{display:flex; gap:2px;}
+  .tempo-barra span{width:9px; height:12px; border-radius:2px; background:var(--line);}
+  .tempo-barra span.sim{background:var(--gold);}
+  table.cats{border-collapse:collapse; font-size:13.5px; max-width:74ch; width:100%; background:var(--card);}
+  table.cats th{
+    text-align:left; font-family:var(--f-mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--text-mute); font-weight:600; padding:4px 10px; border-bottom:1px solid var(--line);
   }
+  table.cats td{padding:4px 10px; border-bottom:1px solid var(--line); vertical-align:top;}
+  table.cats td.valor{font-family:var(--f-mono); font-size:12.5px; color:var(--ink); white-space:nowrap; width:1%;}
+  table.cats tr.extra{display:none;}
+  table.cats.abertas tr.extra{display:table-row;}
+  .ligacoes{margin:14px 0 0; font-size:13.5px; display:flex; flex-direction:column; gap:4px;}
+  .ligacoes b{font-weight:600; color:var(--ink-soft);}
+  .acoes-var{display:flex; gap:12px; align-items:center; margin-top:14px; font-size:12.5px;}
+  .notas-tabela{margin:0 0 14px;}
+
+  /* ===== Quadros ===== */
+  table.quadro{width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); font-size:13.5px;}
+  table.quadro thead th{
+    text-align:left; background:var(--bar); color:var(--bar-text);
+    font-family:var(--f-mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase;
+    padding:9px 12px; position:sticky; top:var(--cab-altura);
+  }
+  table.quadro td{padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top;}
+  table.quadro td.col-code{font-family:var(--f-mono); font-size:12.5px; color:var(--ink-soft); white-space:nowrap;}
+  table.quadro tbody tr:nth-child(even){background:var(--card-2);}
+  table.quadro tbody tr:hover{background:var(--hover);}
+  .mais{margin:12px 0; text-align:center;}
+  .rolagem{overflow-x:auto; max-width:100%;}
+  .contagem-movel{display:none; font-family:var(--f-mono); font-size:12px; color:var(--text-mute);}
+
+  /* ===== Questionários ===== */
   .quest-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px;}
   .quest-item{
-    display:flex; gap:12px; align-items:baseline;
-    background:#fff; border:1px solid var(--line); border-radius:var(--radius);
-    padding:10px 14px;
+    display:flex; gap:12px; align-items:baseline; background:var(--card);
+    border:1px solid var(--line); border-radius:var(--radius); padding:10px 14px;
   }
-  .quest-num{
-    font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--gold);
-    font-weight:600; flex:none; min-width:28px;
-  }
+  .quest-num{font-family:var(--f-mono); font-size:12px; color:var(--gold-text); font-weight:600; flex:none; min-width:28px;}
   .quest-text{font-size:14px; color:var(--text);}
+
+  /* ===== Página inicial ===== */
+  .sobre{max-width:900px;}
+  .sobre h2{font-family:var(--f-serif); font-size:24px; color:var(--ink); margin:0 0 10px;}
+  .sobre h3{font-family:var(--f-serif); font-size:18px; color:var(--ink); margin:30px 0 10px;}
+  .sobre p,.sobre li{max-width:78ch;}
+  .aviso-fonte{
+    background:var(--card); border:1px solid var(--line); border-left:3px solid var(--gold);
+    border-radius:var(--radius); padding:12px 14px; font-size:14px;
+  }
+  .grade-tabelas{display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px;}
+  .cartao-tabela{
+    display:flex; flex-direction:column; gap:2px; text-align:left; cursor:pointer; text-decoration:none;
+    background:var(--card); border:1px solid var(--line); border-top:3px solid var(--gold);
+    border-radius:var(--radius); padding:12px 14px; color:var(--text);
+  }
+  .cartao-tabela:hover{box-shadow:var(--sombra); border-color:var(--ink-soft); border-top-color:var(--gold);}
+  .cartao-tabela strong{font-family:var(--f-serif); font-size:16px; color:var(--ink);}
+  .cartao-tabela .n{font-family:var(--f-mono); font-size:12px; color:var(--gold-text);}
+  .cartao-tabela small{color:var(--text-mute); font-size:12px;}
+  dl.leitura{display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:0; font-size:14px;}
+  dl.leitura dt{font-family:var(--f-mono); font-size:12.5px; color:var(--ink); font-weight:600;}
+  dl.leitura dd{margin:0;}
+  table.legenda{border-collapse:collapse; width:100%; background:var(--card); border:1px solid var(--line); font-size:13.5px;}
+  table.legenda th,table.legenda td{padding:7px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top;}
+  table.legenda th{font-family:var(--f-mono); font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-mute);}
+  table.legenda td.valor{font-family:var(--f-mono); white-space:nowrap;}
+  .fontes li{margin-bottom:4px;}
+  kbd{font-family:var(--f-mono); font-size:12px; border:1px solid var(--line); border-bottom-width:2px; border-radius:3px; padding:0 5px; background:var(--card);}
+
+  .toast{
+    position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:50;
+    background:var(--bar); color:var(--bar-text); border:1px solid var(--gold);
+    padding:8px 14px; border-radius:var(--radius); font-size:13px; box-shadow:var(--sombra);
+  }
 
   footer{
     max-width:1240px; margin:0 auto; padding:18px 20px 40px;
     font-size:12px; color:var(--text-mute); border-top:1px solid var(--line);
   }
+  footer p{margin:0 0 6px; max-width:110ch;}
 
   @media (max-width:820px){
-    .layout{grid-template-columns:1fr;}
+    .cabecalho{position:static;}
+    .topbar-inner{padding:12px 14px;}
+    .brand-title{font-size:19px;}
+    .busca-area{flex-basis:100%; max-width:none;}
+    .modebar{position:sticky; top:0; z-index:30;}
+    .modebar-inner{padding:0 8px;}
+    .home-btn{margin-left:0;}
+    .result-count{display:none;}
+    .contagem-movel{display:inline;}
+    table.quadro{display:block; overflow-x:auto;}
+    table.legenda td.valor, table.cats td.valor{white-space:normal; word-break:break-all;}
+    .layout{grid-template-columns:minmax(0,1fr);}
     .tabs{
-      position:static; flex-direction:row; overflow-x:auto;
-      padding:14px 16px; gap:6px; border-bottom:1px solid var(--line);
-      background:#fff; max-height:none;
+      position:static; flex-direction:row; overflow-x:auto; padding:10px 12px; gap:6px;
+      border-bottom:1px solid var(--line); background:var(--card); max-height:none;
     }
     .tabs-label{display:none;}
     .tab-btn{
-      flex:none; white-space:nowrap; border-left:none; border-bottom:3px solid transparent;
+      flex:none; width:auto; white-space:nowrap; border-left:none; border-bottom:3px solid transparent;
       border-radius:var(--radius) var(--radius) 0 0;
     }
-    .tab-btn.active{border-left:none; border-bottom-color:var(--gold);}
-    main{padding:18px 16px 60px;}
+    .tab-btn[aria-selected="true"]{border-left:none; border-bottom-color:var(--gold); box-shadow:none;}
+    main{padding:16px 12px 60px;}
+    .card-head{flex-wrap:wrap; padding:11px 12px;}
+    .var-desc{white-space:normal; flex-basis:100%; order:3;}
+    .card-body{padding:4px 14px 16px 16px;}
+    .desc-var{display:none;}   /* no celular, a descrição já aparece inteira no cabeçalho */
+    .filtros .acoes{margin-left:0;}
     table.quadro thead th{position:static;}
+    .card{scroll-margin-top:56px;}
+    dl.leitura{grid-template-columns:1fr;}
+    dl.leitura dd{margin-bottom:6px;}
+  }
+
+  @media print{
+    :root, :root[data-tema="escuro"]{
+      --paper:#fff; --card:#fff; --card-2:#fff; --text:#000; --text-mute:#333; --ink:#000; --ink-soft:#222;
+      --line:#bbb; --bar:#fff; --bar-text:#000; --mark:transparent;
+    }
+    body{font-size:11pt; background:#fff;}
+    .cabecalho{position:static;}
+    .topbar{background:#fff; color:#000; border-bottom:2px solid #000;}
+    .brand-sub,.resumo{color:#333;}
+    .brand-eyebrow{color:#333 !important;}
+    .busca-area,.btn-tema,.modebar,.tabs,.filtros,.toolbar-actions,.acoes-var,.mais,.pular,.toast,.btn-link{display:none !important;}
+    .layout{display:block;}
+    main{padding:0;}
+    .card{break-inside:avoid; border-left-width:1px;}
+    .card-body{display:block !important; padding-left:16px;}
+    .chevron{display:none;}
+    .var-desc{white-space:normal;}
+    .desc-var{display:none;}
+    .tempo-barra span{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+    table.cats tr.extra{display:table-row;}
+    table.quadro thead th{position:static; background:#eee; color:#000;}
+    .tabela-impressa{break-before:page;}
+    .tabela-impressa:first-child{break-before:auto;}
+    a{color:#000; text-decoration:none;}
   }
 </style>
 </head>
 <body>
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
 
-<div class="topbar">
-  <div class="topbar-inner">
-    <div class="brand">
-      <span class="brand-eyebrow">Inep · Uso interno</span>
-      <h1 class="brand-title">__TITULO__</h1>
-      <span class="brand-sub">__SUBTITULO__</span>
+<header class="cabecalho" id="cabecalho">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-eyebrow">__NOME_CURTO__ · guia derivado dos documentos oficiais</span>
+        <h1 class="brand-title">__TITULO__</h1>
+        <span class="brand-sub">__SUBTITULO__</span>
+        <span class="resumo" id="resumo"></span>
+      </div>
+      <div class="busca-area" role="search">
+        <label class="searchwrap" for="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1D2430" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span class="sr-only">Buscar</span>
+          <input id="search" type="search" placeholder="Buscar nome, descrição ou categoria…" autocomplete="off" spellcheck="false" aria-keyshortcuts="/ Escape" aria-describedby="buscaAjuda">
+          <span class="tecla" aria-hidden="true">/</span>
+        </label>
+        <span id="buscaAjuda" class="sr-only">Atalhos: barra focaliza a busca; Esc limpa. A busca ignora acentos e maiúsculas.</span>
+        <button type="button" class="btn-tema" id="btnTema" aria-pressed="false">Tema escuro</button>
+      </div>
     </div>
-    <div class="searchwrap">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <input id="search" type="text" placeholder="Buscar termo, categoria ou código…" autocomplete="off">
+  </div>
+  <nav class="modebar" aria-label="Partes do guia">
+    <div class="modebar-inner" id="modos">
+      __MODOS__
+      <button type="button" class="home-btn" data-mode="sobre" aria-pressed="false">Sobre este guia</button>
+      <span class="result-count" id="resultCount" aria-live="polite"></span>
     </div>
-    <div class="result-count" id="resultCount"></div>
-  </div>
-</div>
+  </nav>
+</header>
 
-<div class="modebar">
-  <div class="modebar-inner">
-    __MODOS__
-  </div>
-</div>
+<div class="layout" id="layout">
+  <nav class="tabs" id="tabs" role="tablist" aria-orientation="vertical" aria-label="Seções"></nav>
 
-<div class="layout">
-  <nav class="tabs" id="tabs" aria-label="Navegação"></nav>
-
-  <main>
-    <div class="toolbar">
-      <span class="section-heading" id="sectionHeading">Todas as seções</span>
+  <main id="conteudo" tabindex="-1">
+    <noscript><p class="dica">Esta página precisa de JavaScript para navegar. Os dados estão no bloco <code>app-data</code> do arquivo, em JSON.</p></noscript>
+    <div class="toolbar" id="toolbar">
+      <h2 class="section-heading" id="sectionHeading"></h2>
+      <span class="contagem-movel" id="contagemMovel" aria-hidden="true"></span>
       <div class="toolbar-actions" id="toolbarActions">
-        <button class="btn-ghost" id="expandAll">EXPANDIR TUDO</button>
-        <button class="btn-ghost" id="collapseAll">RECOLHER TUDO</button>
+        <button type="button" class="btn-ghost" id="expandAll">EXPANDIR TUDO</button>
+        <button type="button" class="btn-ghost" id="collapseAll">RECOLHER TUDO</button>
+      </div>
+    </div>
+    <div class="filtros" id="filtros" hidden>
+      <label>Tipo <select id="fTipo"><option value="">todos</option></select></label>
+      <label><input type="checkbox" id="fCat"> só com categorias</label>
+      <label>Coletada em <select id="fAno"><option value="">qualquer ano</option></select></label>
+      <div class="acoes">
+        <button type="button" class="btn-ghost" id="limparFiltros">LIMPAR FILTROS</button>
+        <button type="button" class="btn-ghost" id="baixarCsv">BAIXAR CSV</button>
       </div>
     </div>
     <div id="results"></div>
@@ -372,443 +473,810 @@
 </div>
 
 <footer>
-  Conteúdo derivado de: __FONTE__. Guia gerado a partir dos documentos oficiais, sem publicação ou revisão do INEP; em caso de dúvida, consulte os documentos originais.
+  <p>Conteúdo derivado de: __FONTE__.</p>
+  <p>Este guia foi gerado automaticamente a partir dos documentos públicos do INEP. Não é uma publicação do INEP nem foi revisado por ele; em caso de dúvida, valem os documentos oficiais.</p>
+  <p id="rodapeGerado"></p>
 </footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script id="app-data" type="application/json">__APP_DATA__</script>
 
 <script>
 (function(){
+  'use strict';
   const DATA = JSON.parse(document.getElementById('app-data').textContent);
+  const META = DATA.meta || {};
   const conceitos = DATA.conceitos || [];
   const quadros = DATA.quadros || [];
   const questionarios = DATA.questionarios || [];
   const dicionario = DATA.dicionario || [];
+  const LIG = Object.assign({questionarios: {}, conceitos: {}}, META.ligacoes || {});
+  const LOTE = 150;            // cartões desenhados por vez (o resto, ao rolar)
+  const MAX_CATEGORIAS = 10;   // acima disso, a tabela de categorias se recolhe
 
-  const sections = [];
-  conceitos.forEach(c => { if(!sections.includes(c.secao)) sections.push(c.secao); });
+  const $ = id => document.getElementById(id);
+  const tabsEl = $('tabs'), resultsEl = $('results'), resultCountEl = $('resultCount');
+  const headingEl = $('sectionHeading'), searchEl = $('search'), layoutEl = $('layout');
+  const toolbarActionsEl = $('toolbarActions'), filtrosEl = $('filtros');
+  const fTipo = $('fTipo'), fCat = $('fCat'), fAno = $('fAno');
+  const botoesModo = Array.from(document.querySelectorAll('#modos [data-mode]'));
+  const fmt = n => Number(n).toLocaleString('pt-BR');
+  const contar = txt => { resultCountEl.textContent = txt; $('contagemMovel').textContent = txt; };
+  const plural = (n, um, varios) => fmt(n) + ' ' + (n === 1 ? um : varios);
 
-  const tabsEl = document.getElementById('tabs');
-  const resultsEl = document.getElementById('results');
-  const resultCountEl = document.getElementById('resultCount');
-  const sectionHeadingEl = document.getElementById('sectionHeading');
-  const searchEl = document.getElementById('search');
-  const toolbarActionsEl = document.getElementById('toolbarActions');
-
-  // Cada modo só existe se sua fonte veio preenchida — o pipeline pode gerar o
-  // censo.html sem Caderno, sem questionários ou com um subconjunto de tabelas.
-  const disponivel = {
-    conceitos: conceitos.length > 0,
-    dicionario: dicionario.length > 0,
-    quadros: quadros.length > 0,
-    questionarios: questionarios.length > 0,
-  };
-
-  const ordemModos = Array.from(document.querySelectorAll('.mode-btn')).map(b => b.dataset.mode);
-  let mode = ordemModos.find(m => disponivel[m]) || 'dicionario';
-  let activeSection = 'ALL';    // for conceitos mode
-  let activeQuadro = quadros.length ? quadros[0].id : null; // for quadros mode
-  let activeQuestionario = questionarios.length ? questionarios[0].id : null; // for questionarios mode
-  let activeTabela = dicionario.length ? dicionario[0].id : null; // for dicionario mode
-
+  // ---------- Texto ----------
   function escapeHtml(s){
-    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
   function normalize(s){
-    return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   }
+  // Realce sem diferenciar acentos nem caixa: casa no texto normalizado e
+  // marca o trecho correspondente do original.
   function highlight(text, q){
-    const esc = escapeHtml(text);
-    if(!q) return esc;
-    const qEsc = escapeHtml(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return esc.replace(new RegExp('('+qEsc+')', 'ig'), '<mark>$1</mark>');
-  }
-
-  // ---------- Tabs ----------
-  function buildTabs(){
-    tabsEl.innerHTML = '';
-    if(mode === 'conceitos'){
-      const lbl = document.createElement('div');
-      lbl.className = 'tabs-label';
-      lbl.textContent = 'Seções do questionário';
-      tabsEl.appendChild(lbl);
-      tabsEl.appendChild(makeTab('Todas as seções', 'ALL', conceitos.length, () => {
-        activeSection = 'ALL'; sectionHeadingEl.textContent = 'Todas as seções'; refreshTabActive(); render();
-      }, activeSection === 'ALL'));
-      sections.forEach(sec => {
-        const n = conceitos.filter(c => c.secao === sec).length;
-        tabsEl.appendChild(makeTab(sec, sec, n, () => {
-          activeSection = sec; sectionHeadingEl.textContent = sec; refreshTabActive(); render();
-        }, activeSection === sec));
-      });
-    } else if(mode === 'dicionario'){
-      const lbl = document.createElement('div');
-      lbl.className = 'tabs-label';
-      lbl.textContent = 'Tabelas do dicionário';
-      tabsEl.appendChild(lbl);
-      dicionario.forEach(t => {
-        tabsEl.appendChild(makeTab(t.titulo, t.id, t.variaveis.length, () => {
-          activeTabela = t.id; sectionHeadingEl.textContent = t.titulo; refreshTabActive(); render();
-        }, activeTabela === t.id));
-      });
-    } else if(mode === 'quadros'){
-      const lbl = document.createElement('div');
-      lbl.className = 'tabs-label';
-      lbl.textContent = 'Quadros / Apêndices';
-      tabsEl.appendChild(lbl);
-      quadros.forEach(q => {
-        tabsEl.appendChild(makeTab(q.titulo, q.id, q.rows.length, () => {
-          activeQuadro = q.id; sectionHeadingEl.textContent = q.titulo; refreshTabActive(); render();
-        }, activeQuadro === q.id));
-      });
-    } else {
-      const lbl = document.createElement('div');
-      lbl.className = 'tabs-label';
-      lbl.textContent = 'Questionários';
-      tabsEl.appendChild(lbl);
-      questionarios.forEach(q => {
-        tabsEl.appendChild(makeTab(q.titulo, q.id, q.perguntas.length, () => {
-          activeQuestionario = q.id; sectionHeadingEl.textContent = q.titulo; refreshTabActive(); render();
-        }, activeQuestionario === q.id));
-      });
+    text = text == null ? '' : String(text);
+    const qn = normalize(q).trim();
+    if(!qn) return escapeHtml(text);
+    let norm = '';
+    const mapa = [];
+    for(let i = 0; i < text.length; i++){
+      const n = normalize(text[i]);
+      for(let k = 0; k < n.length; k++){ norm += n[k]; mapa.push(i); }
     }
-  }
-
-  function makeTab(label, key, n, onClick, isActive){
-    const b = document.createElement('button');
-    b.className = 'tab-btn' + (isActive ? ' active' : '');
-    b.dataset.key = key;
-    b.innerHTML = '<span>'+escapeHtml(label)+'</span><span class="n">'+n+'</span>';
-    b.addEventListener('click', onClick);
-    return b;
-  }
-
-  const chaveAtiva = () => ({
-    conceitos: activeSection, dicionario: activeTabela,
-    quadros: activeQuadro, questionarios: activeQuestionario,
-  })[mode];
-
-  function refreshTabActive(){
-    const key = chaveAtiva();
-    document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x.dataset.key === key));
-  }
-
-  // ---------- Mode switch ----------
-  document.querySelectorAll('.mode-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      mode = btn.dataset.mode;
-      document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b === btn));
-      searchEl.value = '';
-      if(mode === 'conceitos'){
-        activeSection = 'ALL';
-        sectionHeadingEl.textContent = 'Todas as seções';
-        toolbarActionsEl.style.display = 'flex';
-      } else if(mode === 'dicionario'){
-        const tab = dicionario.find(t => t.id === activeTabela);
-        sectionHeadingEl.textContent = tab ? tab.titulo : 'Dicionário';
-        toolbarActionsEl.style.display = 'flex';
-      } else if(mode === 'quadros'){
-        const qd = quadros.find(q => q.id === activeQuadro);
-        sectionHeadingEl.textContent = qd ? qd.titulo : 'Quadros';
-        toolbarActionsEl.style.display = 'none';
-      } else {
-        const qst = questionarios.find(q => q.id === activeQuestionario);
-        sectionHeadingEl.textContent = qst ? qst.titulo : 'Questionários';
-        toolbarActionsEl.style.display = 'none';
+    let out = '', ultimo = 0, de = 0, idx;
+    while((idx = norm.indexOf(qn, de)) !== -1){
+      const ini = mapa[idx], fim = mapa[idx + qn.length - 1] + 1;
+      if(ini >= ultimo){
+        out += escapeHtml(text.slice(ultimo, ini)) + '<mark>' + escapeHtml(text.slice(ini, fim)) + '</mark>';
+        ultimo = fim;
       }
-      buildTabs();
-      render();
+      de = idx + qn.length;
+    }
+    return out + escapeHtml(text.slice(ultimo));
+  }
+  function anosDe(texto){
+    const anos = new Set();
+    const re = /(\d{4})(?:\s*[–-]\s*(\d{4}))?/g;
+    let m;
+    while((m = re.exec(String(texto || '')))){
+      const a = +m[1], b = m[2] ? +m[2] : a;
+      for(let y = a; y <= b && y - a < 100; y++) anos.add(y);
+    }
+    return anos;
+  }
+
+  // ---------- Índices (uma vez) ----------
+  const tipos = new Set(), todosAnos = new Set();
+  dicionario.forEach(t => {
+    const vistos = {};
+    t.variaveis.forEach(v => { vistos[v.nome] = (vistos[v.nome] || 0) + 1; });
+    t._repetidos = new Set(Object.keys(vistos).filter(n => vistos[n] > 1));
+    t.variaveis.forEach(v => {
+      v._anos = anosDe(v.universo);
+      v._anos.forEach(a => todosAnos.add(a));
+      if(v.tipo) tipos.add(v.tipo);
+      v._busca = normalize([v.nome, v.descricao, v.notas, (v.aplicabilidade || []).join(' '),
+        v.categorias.map(c => c.valor + ' ' + c.rotulo).join(' ')].join(' \u0001 '));
     });
   });
+  conceitos.forEach(c => {
+    c._busca = normalize([c.conceito, c.definicao, c.categorias.map(x => x.nome + ' ' + x.descricao).join(' '),
+      c.destaques.map(d => d.texto).join(' ')].join(' \u0001 '));
+  });
+  quadros.forEach(q => q.rows.forEach(r => { r._busca = normalize(q.cols.map(c => r[c] || '').join(' \u0001 ')); }));
+  questionarios.forEach(q => q.perguntas.forEach(p => { p._busca = normalize((p.numero || '') + ' ' + p.texto); }));
+  const anosOrdenados = Array.from(todosAnos).sort((a, b) => a - b);
+  const ANO_MIN = anosOrdenados[0], ANO_MAX = anosOrdenados[anosOrdenados.length - 1];
+  Array.from(tipos).sort().forEach(t => fTipo.add(new Option(t, t)));
+  anosOrdenados.slice().reverse().forEach(a => fAno.add(new Option(String(a), String(a))));
 
-  // ---------- Rendering: conceitos ----------
-  function renderConceitos(){
-    const q = searchEl.value.trim();
-    const qn = normalize(q);
-    let list = conceitos.filter(c => activeSection === 'ALL' || c.secao === activeSection);
-    if(qn){
-      list = list.filter(c => {
-        if(normalize(c.conceito).includes(qn) || normalize(c.definicao).includes(qn)) return true;
-        if(c.categorias.some(cat => normalize(cat.nome).includes(qn) || normalize(cat.descricao).includes(qn))) return true;
-        if(c.destaques.some(d => normalize(d.texto).includes(qn))) return true;
-        return false;
-      });
+  const secoes = [];
+  conceitos.forEach(c => { if(!secoes.includes(c.secao)) secoes.push(c.secao); });
+
+  const disponivel = {
+    sobre: true,
+    conceitos: conceitos.length > 0, dicionario: dicionario.length > 0,
+    quadros: quadros.length > 0, questionarios: questionarios.length > 0,
+  };
+  botoesModo.forEach(b => { b.hidden = !disponivel[b.dataset.mode]; });
+  const rotuloModo = m => { const b = botoesModo.find(x => x.dataset.mode === m); return b ? b.textContent.trim() : m; };
+
+  // ---------- Estado e endereço (#modo/aba/variável?q=…) ----------
+  const S = {
+    modo: 'sobre',
+    aba: {
+      conceitos: 'ALL',
+      dicionario: dicionario.length ? dicionario[0].id : null,
+      quadros: quadros.length ? quadros[0].id : null,
+      questionarios: questionarios.length ? questionarios[0].id : null,
+    },
+    q: '', variavel: null, tipo: '', cat: false, ano: '',
+  };
+  let ultimoHash = null;
+
+  function montarHash(){
+    const partes = [S.modo];
+    if(S.modo !== 'sobre'){
+      const aba = S.aba[S.modo];
+      if(aba != null) partes.push(S.modo === 'conceitos' && aba === 'ALL' ? 'todas' : aba);
+      if(S.modo === 'dicionario' && S.variavel) partes.push(S.variavel);
     }
-
-    resultCountEl.textContent = list.length + (list.length === 1 ? ' conceito' : ' conceitos');
-    resultsEl.innerHTML = '';
-    if(list.length === 0){
-      resultsEl.innerHTML = '<div class="empty-state">Nenhum conceito encontrado para esta busca.</div>';
-      return;
+    const p = new URLSearchParams();
+    if(S.q) p.set('q', S.q);
+    if(S.modo === 'dicionario'){
+      if(S.tipo) p.set('tipo', S.tipo);
+      if(S.cat) p.set('cat', '1');
+      if(S.ano) p.set('ano', S.ano);
     }
+    const qs = p.toString();
+    return '#' + partes.map(encodeURIComponent).join('/') + (qs ? '?' + qs : '');
+  }
+  function gravarHash(novaEntrada){
+    const h = montarHash();
+    if(h === location.hash) { ultimoHash = h; return; }
+    ultimoHash = h;
+    try {
+      if(novaEntrada) history.pushState(null, '', h); else history.replaceState(null, '', h);
+    } catch(e) {
+      try { location.hash = h; } catch(e2) { /* prévia sem endereço próprio */ }
+    }
+  }
+  function lerHash(){
+    let h = location.hash.replace(/^#/, '');
+    const i = h.indexOf('?');
+    const query = i >= 0 ? h.slice(i + 1) : '';
+    if(i >= 0) h = h.slice(0, i);
+    const partes = h.split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch(e) { return x; } });
+    const p = new URLSearchParams(query);
+    const modo = partes[0];
+    S.modo = disponivel[modo] ? modo : 'sobre';
+    S.variavel = null;
+    if(S.modo !== 'sobre' && partes[1] != null){
+      const aba = partes[1];
+      if(S.modo === 'conceitos') S.aba.conceitos = (aba === 'todas' || !secoes.includes(aba)) ? 'ALL' : aba;
+      else if(S.modo === 'dicionario' && dicionario.some(t => t.id === aba)) S.aba.dicionario = aba;
+      else if(S.modo === 'quadros' && quadros.some(q => q.id === aba)) S.aba.quadros = aba;
+      else if(S.modo === 'questionarios' && questionarios.some(q => q.id === aba)) S.aba.questionarios = aba;
+    }
+    if(S.modo === 'dicionario' && partes[2]) S.variavel = partes[2];
+    S.q = p.get('q') || '';
+    S.tipo = tipos.has(p.get('tipo')) ? p.get('tipo') : '';
+    S.cat = p.get('cat') === '1';
+    S.ano = p.get('ano') && todosAnos.has(+p.get('ano')) ? p.get('ano') : '';
+    searchEl.value = S.q;
+    fTipo.value = S.tipo; fCat.checked = S.cat; fAno.value = S.ano;
+  }
+  function navegar(mudancas, novaEntrada){
+    const trocou = ('modo' in mudancas && mudancas.modo !== S.modo) || ('aba' in mudancas);
+    Object.assign(S, mudancas);
+    gravarHash(novaEntrada !== false);
+    render();
+    if(trocou && !S.variavel) voltarAoTopo();
+  }
+  function voltarAoTopo(){
+    const topo = layoutEl.getBoundingClientRect().top + window.scrollY - $('cabecalho').offsetHeight;
+    if(window.scrollY > topo) window.scrollTo(0, Math.max(0, topo));
+  }
+  window.addEventListener('hashchange', () => {
+    if(location.hash === ultimoHash) return;
+    ultimoHash = location.hash;
+    lerHash(); render();
+    if(!S.variavel) voltarAoTopo();
+  });
+  window.addEventListener('popstate', () => { ultimoHash = location.hash; lerHash(); render(); });
 
-    let lastSec = null;
-    list.forEach(c => {
-      if(activeSection === 'ALL' && c.secao !== lastSec){
-        const gt = document.createElement('div');
-        gt.className = 'group-title';
-        gt.textContent = c.secao;
-        resultsEl.appendChild(gt);
-        lastSec = c.secao;
-      }
-      resultsEl.appendChild(buildConceptCard(c, q));
-    });
+  // ---------- Lista desenhada sob demanda ----------
+  let observador = null, listaAtual = null;
+  function listaSobDemanda(alvo, depoisDe, itens, construir){
+    let i = 0;
+    const caixa = document.createElement('div');
+    caixa.className = 'mais';
+    const botao = document.createElement('button');
+    botao.type = 'button'; botao.className = 'btn-ghost';
+    caixa.appendChild(botao);
+    depoisDe.after(caixa);
+    function mais(n){
+      const frag = document.createDocumentFragment();
+      const fim = Math.min(itens.length, i + (n || LOTE));
+      for(; i < fim; i++) frag.appendChild(construir(itens[i], i));
+      alvo.appendChild(frag);
+      if(i >= itens.length){ caixa.remove(); if(observador) observador.disconnect(); }
+      else botao.textContent = 'MOSTRAR MAIS (' + fmt(itens.length - i) + ' restantes)';
+    }
+    botao.addEventListener('click', () => mais());
+    mais();
+    if(i < itens.length && 'IntersectionObserver' in window){
+      observador = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting)) mais(); }, {rootMargin: '800px'});
+      observador.observe(caixa);
+    }
+    return { tudo(){ mais(Infinity); }, ate(k){ if(k >= i) mais(k - i + 1); } };
+  }
+  function limparLista(){
+    if(observador){ observador.disconnect(); observador = null; }
+    listaAtual = null;
   }
 
-  function buildConceptCard(c, q){
-    const card = document.createElement('div');
-    card.className = 'card';
+  // ---------- Avisos ----------
+  let tempoToast = null;
+  function avisar(msg){
+    const t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(tempoToast);
+    tempoToast = setTimeout(() => { t.hidden = true; }, 2200);
+  }
+  function copiar(texto){
+    const ok = () => avisar('Copiado: ' + texto);
+    if(navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(texto).then(ok, () => copiarAntigo(texto) ? ok() : avisar('Não foi possível copiar.'));
+    } else if(copiarAntigo(texto)) ok();
+    else avisar('Não foi possível copiar.');
+  }
+  function copiarAntigo(texto){
+    const ta = document.createElement('textarea');
+    ta.value = texto; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch(e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
 
-    const head = document.createElement('button');
-    head.className = 'card-head';
-    let countBadge = '';
-    if(c.categorias.length) countBadge += '<span class="badge-count">'+c.categorias.length+' categoria'+(c.categorias.length>1?'s':'')+'</span>';
-    if(c.destaques.length) countBadge += '<span class="badge-count">'+c.destaques.length+' destaque'+(c.destaques.length>1?'s':'')+'</span>';
-    head.innerHTML = '<span class="chevron"></span><span class="term">'+highlight(c.conceito, q)+'</span>'+countBadge;
-    head.addEventListener('click', () => card.classList.toggle('open'));
-
-    const body = document.createElement('div');
-    body.className = 'card-body';
-
-    let html = '';
-    if(c.definicao){
-      html += '<p class="def-text">'+highlight(c.definicao, q)+'</p>';
+  // ---------- Abas ----------
+  function contagemAbas(){
+    const qn = normalize(S.q).trim();
+    if(S.modo === 'conceitos'){
+      const lista = conceitos.filter(c => !qn || c._busca.includes(qn));
+      return [{key: 'ALL', label: 'Todas as seções', n: lista.length, total: conceitos.length}]
+        .concat(secoes.map(sec => ({key: sec, label: sec, n: lista.filter(c => c.secao === sec).length,
+                                    total: conceitos.filter(c => c.secao === sec).length})));
     }
-    if(c.categorias.length){
-      html += '<div class="cat-heading">Categorias / opções de resposta</div><ul class="cat-list">';
-      c.categorias.forEach(cat => {
-        html += '<li class="cat-item"><span class="cat-name">'+highlight(cat.nome, q)+'</span><span class="cat-desc">'+highlight(cat.descricao, q)+'</span></li>';
-      });
-      html += '</ul>';
-    }
-    c.destaques.forEach(d => {
-      const cls = d.tipo === 'Importante' ? 'tipo-importante' : (d.tipo === 'Atencao' || d.tipo === 'Atenção' ? 'tipo-atencao' : 'tipo-vocesabia');
-      const label = d.tipo === 'Vocesabia' ? 'Você sabia?' : (d.tipo === 'Atencao' ? 'Atenção!' : d.tipo + '!');
-      html += '<div class="callout '+cls+'"><span class="callout-label">'+label+'</span>'+highlight(d.texto, q)+'</div>';
+    if(S.modo === 'dicionario')
+      return dicionario.map(t => ({key: t.id, label: t.titulo, n: t.variaveis.filter(filtroVar(qn)).length, total: t.variaveis.length}));
+    if(S.modo === 'quadros')
+      return quadros.map(q => ({key: q.id, label: q.titulo, n: q.rows.filter(r => !qn || r._busca.includes(qn)).length, total: q.rows.length}));
+    if(S.modo === 'questionarios')
+      return questionarios.map(q => ({key: q.id, label: q.titulo, n: q.perguntas.filter(p => !qn || p._busca.includes(qn)).length, total: q.perguntas.length}));
+    return [];
+  }
+  function filtrando(){ return !!(normalize(S.q).trim() || (S.modo === 'dicionario' && (S.tipo || S.cat || S.ano))); }
+
+  function buildTabs(abas){
+    tabsEl.innerHTML = '';
+    if(S.modo === 'sobre') return;
+    const lbl = document.createElement('div');
+    lbl.className = 'tabs-label'; lbl.id = 'tabsLabel';
+    lbl.textContent = S.modo === 'conceitos' ? 'Seções do questionário' : rotuloModo(S.modo);
+    tabsEl.appendChild(lbl);
+    tabsEl.setAttribute('aria-labelledby', 'tabsLabel');
+    const ativa = S.aba[S.modo];
+    const f = filtrando();
+    abas.forEach(a => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'tab-btn' + (f && a.n === 0 ? ' vazia' : '');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-controls', 'results');
+      b.setAttribute('aria-selected', String(a.key === ativa));
+      b.tabIndex = a.key === ativa ? 0 : -1;
+      b.dataset.key = a.key;
+      const n = f ? fmt(a.n) + '/' + fmt(a.total) : fmt(a.total);
+      b.innerHTML = '<span>' + escapeHtml(a.label) + '</span><span class="n" aria-label="'
+        + (f ? fmt(a.n) + ' de ' + fmt(a.total) : fmt(a.total)) + '">' + n + '</span>';
+      b.addEventListener('click', () => trocarAba(a.key));
+      tabsEl.appendChild(b);
     });
+  }
+  function trocarAba(key){
+    const aba = Object.assign({}, S.aba); aba[S.modo] = key;
+    navegar({aba, variavel: null});
+    const b = tabsEl.querySelector('[aria-selected="true"]');
+    if(b) b.focus();
+  }
+  tabsEl.addEventListener('keydown', e => {
+    const botoes = Array.from(tabsEl.querySelectorAll('.tab-btn'));
+    const i = botoes.indexOf(document.activeElement);
+    if(i < 0) return;
+    let j = null;
+    if(e.key === 'ArrowDown' || e.key === 'ArrowRight') j = (i + 1) % botoes.length;
+    else if(e.key === 'ArrowUp' || e.key === 'ArrowLeft') j = (i - 1 + botoes.length) % botoes.length;
+    else if(e.key === 'Home') j = 0;
+    else if(e.key === 'End') j = botoes.length - 1;
+    if(j === null) return;
+    e.preventDefault();
+    trocarAba(botoes[j].dataset.key);
+  });
 
-    body.innerHTML = html;
-    card.appendChild(head);
-    card.appendChild(body);
+  // ---------- Modos ----------
+  botoesModo.forEach(btn => btn.addEventListener('click', () => {
+    navegar({modo: btn.dataset.mode, q: '', variavel: null});
+    searchEl.value = '';
+  }));
+
+  // ---------- Cartão (genérico) ----------
+  let contadorCartao = 0;
+  function cartao(cabeca, montarCorpo, extraClasse){
+    const card = document.createElement('div');
+    card.className = 'card' + (extraClasse ? ' ' + extraClasse : '');
+    const id = 'corpo' + (++contadorCartao);
+    const head = document.createElement('button');
+    head.type = 'button'; head.className = 'card-head';
+    head.setAttribute('aria-expanded', 'false'); head.setAttribute('aria-controls', id);
+    head.innerHTML = '<span class="chevron" aria-hidden="true"></span>' + cabeca;
+    const body = document.createElement('div');
+    body.className = 'card-body'; body.id = id;
+    card._abrir = sim => {
+      if(sim && !card._montado){ body.innerHTML = montarCorpo(); card._montado = true; ligarCorpo(body); }
+      card.classList.toggle('open', sim);
+      head.setAttribute('aria-expanded', String(sim));
+    };
+    head.addEventListener('click', () => card._abrir(!card.classList.contains('open')));
+    card.appendChild(head); card.appendChild(body);
     return card;
   }
+  function ligarCorpo(body){
+    body.querySelectorAll('[data-copiar]').forEach(b => b.addEventListener('click', () => copiar(b.dataset.copiar)));
+    body.querySelectorAll('[data-categorias]').forEach(b => b.addEventListener('click', () => {
+      const tab = b.closest('.rolagem').querySelector('table.cats');
+      const aberta = tab.classList.toggle('abertas');
+      b.textContent = aberta ? 'Mostrar só as ' + MAX_CATEGORIAS + ' primeiras' : 'Mostrar todas as ' + b.dataset.categorias + ' categorias';
+      b.setAttribute('aria-expanded', String(aberta));
+    }));
+  }
 
-  // ---------- Rendering: dicionário de variáveis ----------
-  function renderDicionario(){
-    const tabela = dicionario.find(t => t.id === activeTabela);
-    const q = searchEl.value.trim();
-    const qn = normalize(q);
-
-    resultsEl.innerHTML = '';
-    if(!tabela){
-      resultCountEl.textContent = '';
-      resultsEl.innerHTML = '<div class="empty-state">Nenhuma tabela do dicionário disponível.</div>';
-      return;
-    }
-
-    let list = tabela.variaveis;
-    if(qn){
-      list = list.filter(v => {
-        if(normalize(v.nome).includes(qn) || normalize(v.descricao).includes(qn)) return true;
-        if(v.notas && normalize(v.notas).includes(qn)) return true;
-        return v.categorias.some(c => normalize(c.valor).includes(qn) || normalize(c.rotulo).includes(qn));
-      });
-    }
-
-    resultCountEl.textContent = list.length + (list.length === 1 ? ' variável' : ' variáveis');
-
-    const intro = document.createElement('div');
-    intro.className = 'dic-intro';
-    intro.textContent = 'Variáveis do ' + tabela.fonte + ' — tabela ' + tabela.titulo
-      + '. Mesma fonte usada para gerar os metadados (.json/.sav). Use a busca acima para localizar por nome, descrição ou categoria.';
-    resultsEl.appendChild(intro);
-
-    if(list.length === 0){
-      const empty = document.createElement('div');
-      empty.className = 'empty-state';
-      empty.textContent = 'Nenhuma variável encontrada para esta busca.';
-      resultsEl.appendChild(empty);
-      return;
-    }
-
+  // ---------- Conceitos ----------
+  function renderConceitos(){
+    const qn = normalize(S.q).trim();
+    let lista = conceitos.filter(c => S.aba.conceitos === 'ALL' || c.secao === S.aba.conceitos);
+    if(qn) lista = lista.filter(c => c._busca.includes(qn));
+    contar(plural(lista.length, 'conceito', 'conceitos'));
+    if(!lista.length){ vazio('Nenhum conceito encontrado para esta busca.'); return; }
+    let ultimaSecao = null;
     const frag = document.createDocumentFragment();
-    list.forEach(v => frag.appendChild(buildVarCard(v, q)));
+    lista.forEach(c => {
+      if(S.aba.conceitos === 'ALL' && c.secao !== ultimaSecao){
+        const gt = document.createElement('h3');
+        gt.className = 'group-title'; gt.textContent = c.secao;
+        frag.appendChild(gt); ultimaSecao = c.secao;
+      }
+      frag.appendChild(cartaoConceito(c, S.q));
+    });
     resultsEl.appendChild(frag);
   }
-
-  function buildVarCard(v, q){
-    const card = document.createElement('div');
-    card.className = 'card';
-
-    const head = document.createElement('button');
-    head.className = 'card-head';
-    const badge = v.categorias.length
-      ? '<span class="badge-count">'+v.categorias.length+' categoria'+(v.categorias.length>1?'s':'')+'</span>'
-      : '';
-    head.innerHTML = '<span class="chevron"></span><span class="var-name">'+highlight(v.nome, q)+'</span>'
-      + '<span class="var-desc">'+highlight(v.descricao, q)+'</span>' + badge;
-    head.addEventListener('click', () => card.classList.toggle('open'));
-
-    const body = document.createElement('div');
-    body.className = 'card-body';
-
-    const chips = [['Tipo', v.tipo], ['Tamanho', v.tamanho], ['Ordem', v.ordem], ['Coleta', v.universo]]
-      .filter(([, val]) => val !== null && val !== undefined && val !== '')
-      .map(([k, val]) => '<span class="var-chip">'+escapeHtml(k)+' <b>'+escapeHtml(val)+'</b></span>')
-      .join('');
-    let html = chips ? '<div class="var-meta">'+chips+'</div>' : '';
-
-    if(v.descricao) html += '<p class="def-text">'+highlight(v.descricao, q)+'</p>';
-
-    if(v.categorias.length){
-      html += '<div class="cat-heading">Categorias / rótulos de valor</div><ul class="cat-list">';
-      v.categorias.forEach(c => {
-        html += '<li class="cat-item"><span class="cat-name">'+highlight(c.valor, q)+'</span>'
-          + '<span class="cat-desc">'+highlight(c.rotulo, q)+'</span></li>';
+  function cartaoConceito(c, q){
+    let selos = '';
+    if(c.categorias.length) selos += '<span class="badge-count">' + plural(c.categorias.length, 'categoria', 'categorias') + '</span>';
+    if(c.destaques.length) selos += '<span class="badge-count">' + plural(c.destaques.length, 'destaque', 'destaques') + '</span>';
+    const card = cartao('<span class="term">' + highlight(c.conceito, q) + '</span>' + selos, () => {
+      let html = c.definicao ? '<p class="def-text">' + highlight(c.definicao, q) + '</p>' : '';
+      if(c.categorias.length){
+        html += '<div class="cat-heading">Categorias / opções de resposta</div><ul class="cat-list">';
+        c.categorias.forEach(cat => {
+          html += '<li class="cat-item"><span class="cat-name">' + highlight(cat.nome, q) + '</span><span class="cat-desc">' + highlight(cat.descricao, q) + '</span></li>';
+        });
+        html += '</ul>';
+      }
+      c.destaques.forEach(d => {
+        const t = normalize(d.tipo);
+        const cls = t === 'importante' ? 'tipo-importante' : (t === 'atencao' ? 'tipo-atencao' : 'tipo-vocesabia');
+        const label = t === 'vocesabia' ? 'Você sabia?' : (t === 'atencao' ? 'Atenção!' : d.tipo + '!');
+        html += '<div class="callout ' + cls + '"><span class="callout-label">' + escapeHtml(label) + '</span>' + highlight(d.texto, q) + '</div>';
       });
-      html += '</ul>';
-    }
-    (v.aplicabilidade || []).forEach(txt => {
-      html += '<div class="callout tipo-vocesabia"><span class="callout-label">Aplicabilidade</span>'+highlight(txt, q)+'</div>';
+      return html;
     });
-    if(v.notas){
-      html += '<div class="callout tipo-importante"><span class="callout-label">Nota do dicionário</span>'+highlight(v.notas, q)+'</div>';
-    }
-
-    body.innerHTML = html;
-    card.appendChild(head);
-    card.appendChild(body);
     return card;
   }
 
-  // ---------- Rendering: quadros ----------
-  function renderQuadros(){
-    const quadro = quadros.find(q => q.id === activeQuadro);
-    const qtext = searchEl.value.trim();
-    const qn = normalize(qtext);
+  // ---------- Dicionário ----------
+  function filtroVar(qn){
+    return v => (!qn || v._busca.includes(qn)) && (!S.tipo || v.tipo === S.tipo)
+      && (!S.cat || v.categorias.length > 0) && (!S.ano || v._anos.has(+S.ano));
+  }
+  function variaveisFiltradas(t){ return t.variaveis.filter(filtroVar(normalize(S.q).trim())); }
 
-    let rows = quadro.rows;
-    if(qn){
-      rows = rows.filter(r => quadro.cols.some(col => r[col] && normalize(r[col]).includes(qn)));
-    }
-
-    resultCountEl.textContent = rows.length + (rows.length === 1 ? ' registro' : ' registros');
-    resultsEl.innerHTML = '';
-
-    const intro = document.createElement('div');
-    intro.className = 'quadro-intro';
-    intro.textContent = 'Tabela de referência do ' + ((DATA.meta && DATA.meta.nome_curto) || '') + ' — ' + quadro.titulo + '. Use a busca acima para localizar por código ou nome.';
+  function renderDicionario(abas){
+    const tabela = dicionario.find(t => t.id === S.aba.dicionario);
+    if(!tabela){ contar(''); vazio('Nenhuma tabela do dicionário disponível.'); return; }
+    const lista = variaveisFiltradas(tabela);
+    contar(plural(lista.length, 'variável', 'variáveis'));
+    const intro = document.createElement('p');
+    intro.className = 'dica';
+    intro.textContent = (tabela.fonte ? 'Fonte: "' + tabela.fonte + '", ' : 'Fonte: ') + 'a mesma aba do dicionário usada para gerar os metadados. '
+      + 'Clique numa variável para ver tipo, anos coletados, categorias e notas.';
     resultsEl.appendChild(intro);
-
-    if(rows.length === 0){
-      const empty = document.createElement('div');
-      empty.className = 'empty-state';
-      empty.textContent = 'Nenhum registro encontrado para esta busca.';
-      resultsEl.appendChild(empty);
+    if(tabela.notas){
+      const notas = document.createElement('div');
+      notas.className = 'callout tipo-importante notas-tabela';
+      notas.innerHTML = '<span class="callout-label">Notas da tabela no dicionário</span>' + escapeHtml(tabela.notas);
+      resultsEl.appendChild(notas);
+    }
+    if(tabela._repetidos.size){
+      const rep = document.createElement('div');
+      rep.className = 'callout tipo-atencao notas-tabela';
+      rep.innerHTML = '<span class="callout-label">Nome repetido no dicionário do INEP</span>'
+        + escapeHtml(Array.from(tabela._repetidos).join(', '))
+        + ' aparece' + (tabela._repetidos.size > 1 ? 'm' : '') + ' mais de uma vez nesta tabela do dicionário original; as linhas estão aqui como foram publicadas.';
+      resultsEl.appendChild(rep);
+    }
+    if(!lista.length){
+      const outras = abas.filter(a => a.key !== tabela.id && a.n > 0);
+      const div = document.createElement('div');
+      div.className = 'empty-state';
+      div.innerHTML = 'Nenhuma variável desta tabela atende à busca e aos filtros.'
+        + (outras.length ? '<p class="dica" style="margin-top:10px">Há resultados em: ' + outras.map(a =>
+          '<button type="button" class="btn-link" data-aba="' + escapeHtml(a.key) + '">' + escapeHtml(a.label) + ' (' + fmt(a.n) + ')</button>').join(', ') + '</p>' : '');
+      div.querySelectorAll('[data-aba]').forEach(b => b.addEventListener('click', () => trocarAba(b.dataset.aba)));
+      resultsEl.appendChild(div);
       return;
     }
+    const caixa = document.createElement('div');
+    resultsEl.appendChild(caixa);
+    const marcador = document.createElement('span');
+    resultsEl.appendChild(marcador);
+    listaAtual = listaSobDemanda(caixa, marcador, lista, v => cartaoVariavel(tabela, v, S.q));
+    if(S.variavel) irParaVariavel(lista, caixa);
+  }
 
+  function irParaVariavel(lista, caixa){
+    const k = lista.findIndex(v => v.nome === S.variavel);
+    if(k < 0){ avisar('Variável ' + S.variavel + ' não encontrada nesta tabela (ou fora dos filtros).'); return; }
+    listaAtual.ate(k);
+    const alvos = Array.from(caixa.children).filter(c => c.dataset.nome === S.variavel);
+    alvos.forEach(c => { c._abrir(true); c.classList.add('alvo'); });
+    if(alvos[0]) requestAnimationFrame(() => alvos[0].scrollIntoView({block: 'start'}));
+  }
+
+  function linhaDoTempo(v){
+    if(!v._anos.size || ANO_MIN == null) return '';
+    let celulas = '';
+    for(let y = ANO_MIN; y <= ANO_MAX; y++) celulas += '<span class="' + (v._anos.has(y) ? 'sim' : '') + '" title="' + y + '"></span>';
+    const texto = v.universo || '';
+    return '<span class="tempo" role="img" aria-label="' + escapeHtml(texto) + '"><span>' + ANO_MIN + '</span><span class="tempo-barra" aria-hidden="true">'
+      + celulas + '</span><span>' + ANO_MAX + '</span></span>';
+  }
+
+  function corpoVariavel(t, v, q){
+    let html = '';
+    (v.aplicabilidade || []).forEach(txt => {
+      html += '<div class="callout tipo-vocesabia"><span class="callout-label">Aplicabilidade</span>' + highlight(txt, q) + '</div>';
+    });
+    const selos = [['Tipo', v.tipo], ['Tamanho', v.tamanho], ['Ordem', v.ordem]]
+      .filter(([, val]) => val !== null && val !== undefined && val !== '')
+      .map(([k, val]) => '<span class="selo">' + escapeHtml(k) + ' <b>' + escapeHtml(val) + '</b></span>').join('');
+    html += '<div class="var-meta">' + selos + linhaDoTempo(v)
+      + (v.universo ? '<span class="selo">' + escapeHtml(v.universo) + '</span>' : '') + '</div>';
+    if(v.descricao) html += '<p class="def-text desc-var">' + highlight(v.descricao, q) + '</p>';
+    if(v.categorias.length){
+      const n = v.categorias.length;
+      html += '<div class="cat-heading">Categorias / rótulos de valor</div><div class="rolagem"><table class="cats"><thead><tr><th scope="col">Valor</th><th scope="col">Rótulo</th></tr></thead><tbody>';
+      v.categorias.forEach((c, i) => {
+        html += '<tr' + (i >= MAX_CATEGORIAS ? ' class="extra"' : '') + '><td class="valor">' + highlight(c.valor, q) + '</td><td>' + highlight(c.rotulo, q) + '</td></tr>';
+      });
+      html += '</tbody></table>';
+      if(n > MAX_CATEGORIAS) html += '<p><button type="button" class="btn-link" aria-expanded="false" data-categorias="' + n + '">Mostrar todas as ' + n + ' categorias</button></p>';
+      html += '</div>';
+    }
+    if(v.notas) html += '<div class="callout tipo-importante"><span class="callout-label">Nota do dicionário</span>' + highlight(v.notas, q) + '</div>';
+    const lig = [];
+    const conceito = (LIG.conceitos[t.id] || {})[v.nome];
+    if(conceito && disponivel.conceitos)
+      lig.push('<span><b>Conceito do Caderno</b> (casamento automático): <a href="#conceitos/todas?q=' + encodeURIComponent(conceito) + '">' + escapeHtml(conceito) + '</a></span>');
+    const qs = (LIG.questionarios[t.id] || []).map(id => questionarios.find(x => x.id === id)).filter(Boolean);
+    if(qs.length)
+      lig.push('<span><b>Questionário da coleta:</b> ' + qs.map(x => '<a href="#questionarios/' + encodeURIComponent(x.id) + '">' + escapeHtml(x.titulo) + '</a>').join(', ') + '</span>');
+    if(lig.length) html += '<div class="ligacoes">' + lig.join('') + '</div>';
+    html += '<div class="acoes-var"><a href="#dicionario/' + encodeURIComponent(t.id) + '/' + encodeURIComponent(v.nome) + '">Link permanente</a>'
+      + '<button type="button" class="btn-ghost" data-copiar="' + escapeHtml(v.nome) + '">COPIAR NOME</button></div>';
+    return html;
+  }
+
+  function cartaoVariavel(t, v, q){
+    const selos = [];
+    if(v.tipo) selos.push('<span class="selo"><b>' + escapeHtml(v.tipo) + '</b>' + (v.tamanho != null && v.tamanho !== '' ? ' ' + escapeHtml(v.tamanho) : '') + '</span>');
+    if(v.categorias.length) selos.push('<span class="selo">' + plural(v.categorias.length, 'categoria', 'categorias') + '</span>');
+    if(t._repetidos.has(v.nome)) selos.push('<span class="selo selo-alerta" title="O INEP publica esta variável mais de uma vez nesta tabela">nome repetido no dicionário do INEP</span>');
+    const card = cartao('<span class="var-name">' + highlight(v.nome, q) + '</span><span class="var-desc">' + highlight(v.descricao, q)
+      + '</span><span class="selos">' + selos.join('') + '</span>', () => corpoVariavel(t, v, q));
+    card.dataset.nome = v.nome;
+    return card;
+  }
+
+  // ---------- Quadros ----------
+  function renderQuadros(){
+    const quadro = quadros.find(q => q.id === S.aba.quadros);
+    if(!quadro){ vazio('Nenhum quadro disponível.'); return; }
+    const qn = normalize(S.q).trim();
+    const rows = qn ? quadro.rows.filter(r => r._busca.includes(qn)) : quadro.rows;
+    contar(plural(rows.length, 'registro', 'registros'));
+    const intro = document.createElement('p');
+    intro.className = 'dica';
+    intro.textContent = 'Tabela de referência do Caderno de Conceitos (' + (META.nome_curto || '') + ') — ' + quadro.titulo + '. Use a busca para localizar por código ou nome.';
+    resultsEl.appendChild(intro);
+    if(!rows.length){ vazio('Nenhum registro encontrado para esta busca.', true); return; }
     const table = document.createElement('table');
     table.className = 'quadro';
-    const thead = document.createElement('thead');
-    thead.innerHTML = '<tr>' + quadro.labels.map(l => '<th>'+escapeHtml(l)+'</th>').join('') + '</tr>';
-    table.appendChild(thead);
-
+    table.innerHTML = '<thead><tr>' + quadro.labels.map(l => '<th scope="col">' + escapeHtml(l) + '</th>').join('') + '</tr></thead>';
     const tbody = document.createElement('tbody');
-    const frag = document.createDocumentFragment();
-    rows.forEach(r => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = quadro.cols.map((col,i) => {
-        const val = r[col] || '\u2014';
-        const isCode = /codigo|cod$/i.test(col);
-        return '<td class="'+(isCode?'col-code':'')+'">'+highlight(val, qtext)+'</td>';
-      }).join('');
-      frag.appendChild(tr);
-    });
-    tbody.appendChild(frag);
     table.appendChild(tbody);
     resultsEl.appendChild(table);
+    listaAtual = listaSobDemanda(tbody, table, rows, r => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = quadro.cols.map(col => '<td class="' + (/codigo|cod$/i.test(col) ? 'col-code' : '') + '">'
+        + highlight(r[col] || '—', S.q) + '</td>').join('');
+      return tr;
+    });
   }
 
-  // ---------- Rendering: questionários ----------
+  // ---------- Questionários ----------
   function renderQuestionarios(){
-    const quest = questionarios.find(q => q.id === activeQuestionario);
-    const qtext = searchEl.value.trim();
-    const qn = normalize(qtext);
-
-    resultsEl.innerHTML = '';
-    if(!quest){
-      resultCountEl.textContent = '';
-      resultsEl.innerHTML = '<div class="empty-state">Nenhum questionário disponível.</div>';
-      return;
-    }
-
-    let perguntas = quest.perguntas;
-    if(qn){
-      perguntas = perguntas.filter(p => normalize(p.texto).includes(qn) || normalize(p.numero).includes(qn));
-    }
-
-    resultCountEl.textContent = perguntas.length + (perguntas.length === 1 ? ' pergunta' : ' perguntas');
-
-    const intro = document.createElement('div');
-    intro.className = 'quest-intro';
-    intro.textContent = 'Questões extraídas do questionário em PDF — ' + quest.titulo + '. Use a busca acima para localizar por número ou texto.';
+    const quest = questionarios.find(q => q.id === S.aba.questionarios);
+    if(!quest){ vazio('Nenhum questionário disponível.'); return; }
+    const qn = normalize(S.q).trim();
+    const perguntas = qn ? quest.perguntas.filter(p => p._busca.includes(qn)) : quest.perguntas;
+    contar(plural(perguntas.length, 'pergunta', 'perguntas'));
+    const intro = document.createElement('p');
+    intro.className = 'dica';
+    intro.textContent = 'Questões e campos extraídos do questionário em PDF — ' + quest.titulo + '. Use a busca para localizar por número ou texto.';
     resultsEl.appendChild(intro);
-
-    if(perguntas.length === 0){
-      const empty = document.createElement('div');
-      empty.className = 'empty-state';
-      empty.textContent = 'Nenhuma pergunta encontrada para esta busca.';
-      resultsEl.appendChild(empty);
-      return;
-    }
-
-    const list = document.createElement('ul');
-    list.className = 'quest-list';
-    const frag = document.createDocumentFragment();
-    perguntas.forEach(p => {
+    if(!perguntas.length){ vazio('Nenhuma pergunta encontrada para esta busca.', true); return; }
+    const ul = document.createElement('ul');
+    ul.className = 'quest-list';
+    resultsEl.appendChild(ul);
+    listaAtual = listaSobDemanda(ul, ul, perguntas, p => {
       const li = document.createElement('li');
       li.className = 'quest-item';
-      li.innerHTML = '<span class="quest-num">'+highlight(p.numero, qtext)+'</span><span class="quest-text">'+highlight(p.texto, qtext)+'</span>';
-      frag.appendChild(li);
+      li.innerHTML = (p.numero ? '<span class="quest-num">' + highlight(p.numero, S.q) + '</span>' : '')
+        + '<span class="quest-text">' + highlight(p.texto, S.q) + '</span>';
+      return li;
     });
-    list.appendChild(frag);
-    resultsEl.appendChild(list);
   }
 
+  // ---------- Sobre este guia ----------
+  function renderSobre(){
+    const c = META.contagens || {};
+    const nome = META.nome_curto || '';
+    const edicao = META.ano ? ' ' + META.ano : '';
+    let html = '<div class="sobre">';
+    html += '<h2>Sobre este guia</h2>';
+    const extras = [];
+    if(disponivel.conceitos || disponivel.quadros) extras.push('os conceitos e quadros do Caderno de Conceitos');
+    if(disponivel.questionarios) extras.push('as perguntas dos questionários da coleta');
+    html += '<p>Este guia reúne, numa página só e sem precisar de internet, o que os documentos públicos do ' + escapeHtml(nome + edicao)
+      + ' dizem sobre cada variável dos microdados: nome, descrição, tipo, tamanho, categorias, anos em que foi coletada e notas.'
+      + (extras.length ? ' Traz também ' + extras.join(' e ') + '.' : '') + '</p>';
+    html += '<p class="aviso-fonte"><b>Documento derivado.</b> Gerado automaticamente pelo ETL ' + escapeHtml(META.versao_etl || '')
+      + (META.gerado_em ? ' em ' + escapeHtml(dataBR(META.gerado_em)) : '')
+      + ' a partir de: ' + escapeHtml(META.fonte || '') + '. Não é uma publicação do INEP nem foi revisado por ele. Em caso de dúvida, valem os documentos oficiais.</p>';
+    if(META.unidade) html += '<p>Cada tabela descreve uma unidade de observação (' + escapeHtml(META.unidade) + ').</p>';
+
+    html += '<h3>De onde vem cada parte</h3><ul class="fontes">';
+    if(disponivel.dicionario) html += '<li><b>' + escapeHtml(rotuloModo('dicionario')) + '</b>: ' + plural(c.tabelas || dicionario.length, 'tabela', 'tabelas') + ' e '
+      + plural(c.variaveis || 0, 'variável', 'variáveis') + ', das abas do dicionário de dados publicado com os microdados.</li>';
+    if(disponivel.conceitos) html += '<li><b>' + escapeHtml(rotuloModo('conceitos')) + '</b>: ' + plural(c.conceitos || conceitos.length, 'conceito', 'conceitos') + ' do Caderno de Conceitos, por seção do questionário.</li>';
+    if(disponivel.quadros) html += '<li><b>' + escapeHtml(rotuloModo('quadros')) + '</b>: ' + plural(c.quadros || quadros.length, 'tabela', 'tabelas') + ' de códigos dos apêndices do Caderno de Conceitos.</li>';
+    if(disponivel.questionarios) html += '<li><b>' + escapeHtml(rotuloModo('questionarios')) + '</b>: ' + plural(c.perguntas || 0, 'pergunta ou campo', 'perguntas ou campos') + ' em '
+      + plural(c.questionarios || questionarios.length, 'questionário', 'questionários') + ' em PDF, extraídos automaticamente (a numeração é a do documento, quando ele numera).</li>';
+    html += '</ul>';
+
+    if(dicionario.length){
+      html += '<h3>Tabelas</h3><div class="grade-tabelas">';
+      dicionario.forEach(t => {
+        html += '<a class="cartao-tabela" href="#dicionario/' + encodeURIComponent(t.id) + '"><strong>' + escapeHtml(t.titulo) + '</strong><span class="n">'
+          + plural(t.variaveis.length, 'variável', 'variáveis') + '</span>' + (t.fonte ? '<small>' + escapeHtml(t.fonte) + '</small>' : '') + '</a>';
+      });
+      html += '</div>';
+    }
+
+    html += '<h3>Como ler uma variável</h3><dl class="leitura">'
+      + '<dt>Nome</dt><dd>O nome da coluna nos arquivos de microdados (ex.: <code>TP_COR_RACA</code>). O botão "Copiar nome" leva o nome para a área de transferência.</dd>'
+      + '<dt>Descrição</dt><dd>O que a variável mede, como está no dicionário.</dd>'
+      + '<dt>Tipo</dt><dd>' + (tipos.size ? Array.from(tipos).sort().map(escapeHtml).join(', ') + ': ' : '') + 'numérico, texto ou data, como o dicionário declara.</dd>'
+      + '<dt>Tamanho</dt><dd>Quantos caracteres o campo ocupa no arquivo.</dd>'
+      + '<dt>Categorias</dt><dd>Os valores possíveis e seus rótulos. Listas longas aparecem recolhidas.</dd>'
+      + '<dt>Anos coletados</dt><dd>A faixa dourada mostra em que anos a variável foi coletada'
+      + (ANO_MIN != null ? ' (de ' + ANO_MIN + ' a ' + ANO_MAX + ' neste guia)' : '') + ', pela matriz "Coleta por ano" do dicionário.</dd>'
+      + '<dt>Aplicabilidade</dt><dd>Quando a variável não se aplica a parte das unidades, em destaque azul.</dd>'
+      + '<dt>Notas</dt><dd>Observações do dicionário sobre a variável (descontinuidade, mudança de nome, cuidados de uso).</dd>'
+      + '</dl>';
+    const exemplo = exemploDeVariavel();
+    if(exemplo) html += '<p>Exemplo: <a href="#dicionario/' + encodeURIComponent(exemplo.t.id) + '/' + encodeURIComponent(exemplo.v.nome) + '"><code>'
+      + escapeHtml(exemplo.v.nome) + '</code> — ' + escapeHtml(exemplo.v.descricao) + '</a>.</p>';
+
+    html += '<h3>Valores especiais</h3>';
+    const ve = META.valores_especiais || [];
+    if(ve.length){
+      html += '<p>Alguns códigos das categorias não são respostas, mas marcas do produtor dos dados. Os que aparecem neste guia:</p>'
+        + '<div class="rolagem"><table class="legenda"><thead><tr><th scope="col">Código</th><th scope="col">Rótulo no dicionário</th><th scope="col">O que significa</th><th scope="col">Variáveis</th></tr></thead><tbody>'
+        + ve.map(x => '<tr><td class="valor">' + escapeHtml(x.valor) + '</td><td>' + escapeHtml(x.rotulo)
+          + (x.outros_rotulos ? ' <small>(e mais ' + plural(x.outros_rotulos, 'redação', 'redações') + ' do rótulo)</small>' : '') + '</td><td>' + escapeHtml(x.natureza) + '</td><td>' + fmt(x.variaveis) + '</td></tr>').join('')
+        + '</tbody></table></div>';
+    } else html += '<p>Nenhum código especial (como 88888 ou "Não informado") foi encontrado nas categorias deste dicionário.</p>';
+
+    html += '<h3>Atalhos</h3><ul>'
+      + '<li><kbd>/</kbd> leva à busca; <kbd>Esc</kbd> limpa a busca. A busca ignora acentos e maiúsculas.</li>'
+      + '<li>Nas listas de seções e tabelas, as setas trocam de item.</li>'
+      + '<li>O endereço da página guarda a parte, a tabela, a variável e a busca: copie-o para mandar a alguém o mesmo ponto do guia.</li>'
+      + '</ul></div>';
+    resultsEl.innerHTML = html;
+    contar('');
+  }
+  function exemploDeVariavel(){
+    for(const t of dicionario) for(const v of t.variaveis) if(v.categorias.length >= 2 && v._anos.size) return {t, v};
+    return dicionario.length && dicionario[0].variaveis.length ? {t: dicionario[0], v: dicionario[0].variaveis[0]} : null;
+  }
+  function dataBR(iso){
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || '');
+  }
+
+  // ---------- Desenho ----------
+  function vazio(msg, manter){
+    if(!manter) resultsEl.innerHTML = '';
+    const d = document.createElement('div');
+    d.className = 'empty-state'; d.textContent = msg;
+    resultsEl.appendChild(d);
+  }
+  function tituloDaSecao(){
+    if(S.modo === 'sobre') return '';
+    if(S.modo === 'conceitos') return S.aba.conceitos === 'ALL' ? 'Todas as seções' : S.aba.conceitos;
+    const fonte = {dicionario, quadros, questionarios}[S.modo];
+    const item = fonte.find(x => x.id === S.aba[S.modo]);
+    return item ? item.titulo : rotuloModo(S.modo);
+  }
   function render(){
-    if(mode === 'conceitos') renderConceitos();
-    else if(mode === 'dicionario') renderDicionario();
-    else if(mode === 'quadros') renderQuadros();
+    limparLista();
+    botoesModo.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.modo)));
+    const sobre = S.modo === 'sobre';
+    layoutEl.classList.toggle('sem-abas', sobre);
+    tabsEl.hidden = sobre;
+    $('toolbar').hidden = sobre;
+    filtrosEl.hidden = S.modo !== 'dicionario';
+    toolbarActionsEl.hidden = !(S.modo === 'conceitos' || S.modo === 'dicionario');
+    headingEl.textContent = tituloDaSecao();
+    const abas = contagemAbas();
+    buildTabs(abas);
+    resultsEl.innerHTML = '';
+    if(sobre) renderSobre();
+    else if(S.modo === 'conceitos') renderConceitos();
+    else if(S.modo === 'dicionario') renderDicionario(abas);
+    else if(S.modo === 'quadros') renderQuadros();
     else renderQuestionarios();
+    if(S.modo === 'dicionario'){
+      const n = dicionario.reduce((s, t) => s + variaveisFiltradas(t).length, 0);
+      $('baixarCsv').textContent = 'BAIXAR CSV (' + fmt(n) + ')';
+    }
   }
 
-  document.getElementById('expandAll').addEventListener('click', () => {
-    document.querySelectorAll('.card').forEach(c => c.classList.add('open'));
+  // ---------- Busca e filtros ----------
+  let tempoBusca = null;
+  searchEl.addEventListener('input', () => {
+    clearTimeout(tempoBusca);
+    tempoBusca = setTimeout(() => {
+      const mud = {q: searchEl.value, variavel: null};
+      // Buscar na página inicial leva ao primeiro modo com conteúdo.
+      if(S.modo === 'sobre' && searchEl.value.trim()){
+        const primeiro = botoesModo.find(b => b.dataset.mode !== 'sobre' && disponivel[b.dataset.mode]);
+        if(primeiro) mud.modo = primeiro.dataset.mode;
+      }
+      navegar(mud, false);
+    }, 150);
   });
-  document.getElementById('collapseAll').addEventListener('click', () => {
-    document.querySelectorAll('.card').forEach(c => c.classList.remove('open'));
-  });
-  searchEl.addEventListener('input', render);
-
-  // Esconde os modos sem conteúdo e marca como ativo o primeiro disponível.
-  document.querySelectorAll('.mode-btn').forEach(btn => {
-    const ok = disponivel[btn.dataset.mode];
-    btn.style.display = ok ? '' : 'none';
-    btn.classList.toggle('active', btn.dataset.mode === mode);
-  });
-  if(mode === 'dicionario'){
-    const tab = dicionario.find(t => t.id === activeTabela);
-    if(tab) sectionHeadingEl.textContent = tab.titulo;
-  } else if(mode === 'quadros' && activeQuadro){
-    sectionHeadingEl.textContent = quadros[0].titulo;
-    toolbarActionsEl.style.display = 'none';
-  } else if(mode === 'questionarios' && activeQuestionario){
-    sectionHeadingEl.textContent = questionarios[0].titulo;
-    toolbarActionsEl.style.display = 'none';
+  function limparBusca(){
+    clearTimeout(tempoBusca);
+    if(!searchEl.value && !S.q) return;
+    searchEl.value = '';
+    navegar({q: '', variavel: null}, false);
   }
+  document.addEventListener('keydown', e => {
+    const alvo = e.target;
+    const digitando = alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.tagName === 'SELECT' || alvo.isContentEditable);
+    if(e.key === '/' && !digitando && !e.ctrlKey && !e.metaKey && !e.altKey){
+      e.preventDefault(); searchEl.focus(); searchEl.select();
+    } else if(e.key === 'Escape' && (alvo === searchEl || !digitando)){
+      if(searchEl.value || S.q){ e.preventDefault(); limparBusca(); }
+    }
+  });
+  fTipo.addEventListener('change', () => navegar({tipo: fTipo.value, variavel: null}, false));
+  fCat.addEventListener('change', () => navegar({cat: fCat.checked, variavel: null}, false));
+  fAno.addEventListener('change', () => navegar({ano: fAno.value, variavel: null}, false));
+  $('limparFiltros').addEventListener('click', () => {
+    fTipo.value = ''; fCat.checked = false; fAno.value = ''; searchEl.value = '';
+    navegar({tipo: '', cat: false, ano: '', q: '', variavel: null}, false);
+  });
 
-  buildTabs();
+  $('expandAll').addEventListener('click', () => {
+    if(listaAtual) listaAtual.tudo();
+    resultsEl.querySelectorAll('.card').forEach(c => c._abrir(true));
+  });
+  $('collapseAll').addEventListener('click', () => {
+    resultsEl.querySelectorAll('.card').forEach(c => c._abrir(false));
+  });
+
+  // ---------- CSV ----------
+  function campoCsv(v){
+    const s = String(v == null ? '' : v);
+    return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  $('baixarCsv').addEventListener('click', () => {
+    const linhas = [['tabela', 'nome', 'descricao', 'tipo', 'tamanho', 'anos']];
+    dicionario.forEach(t => variaveisFiltradas(t).forEach(v => {
+      linhas.push([t.titulo, v.nome, v.descricao, v.tipo, v.tamanho, v.universo]);
+    }));
+    // ";" e BOM: abre direto nas planilhas configuradas em português.
+    const texto = '﻿' + linhas.map(l => l.map(campoCsv).join(';')).join('\r\n') + '\r\n';
+    const blob = new Blob([texto], {type: 'text/csv;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = ['guia', META.pesquisa || 'censo', META.ano || '', 'variaveis'].filter(Boolean).join('_') + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    avisar(plural(linhas.length - 1, 'variável exportada', 'variáveis exportadas') + ' para CSV.');
+  });
+
+  // ---------- Impressão: no dicionário, todas as tabelas filtradas, abertas ----------
+  let antesDeImprimir = null;
+  window.addEventListener('beforeprint', () => {
+    if(S.modo !== 'dicionario'){
+      if(listaAtual) listaAtual.tudo();
+      resultsEl.querySelectorAll('.card').forEach(c => c._abrir(true));
+      return;
+    }
+    antesDeImprimir = Array.from(resultsEl.childNodes);
+    limparLista();
+    const frag = document.createDocumentFragment();
+    dicionario.forEach(t => {
+      const lista = variaveisFiltradas(t);
+      if(!lista.length) return;
+      const sec = document.createElement('section');
+      sec.className = 'tabela-impressa';
+      sec.innerHTML = '<h2 class="section-heading">' + escapeHtml(t.titulo) + ' <small>(' + plural(lista.length, 'variável', 'variáveis') + ')</small></h2>'
+        + (t.notas ? '<div class="callout tipo-importante notas-tabela"><span class="callout-label">Notas da tabela no dicionário</span>' + escapeHtml(t.notas) + '</div>' : '');
+      lista.forEach(v => { const c = cartaoVariavel(t, v, S.q); c._abrir(true); sec.appendChild(c); });
+      frag.appendChild(sec);
+    });
+    resultsEl.innerHTML = '';
+    resultsEl.appendChild(frag);
+    $('toolbar').hidden = true;
+  });
+  window.addEventListener('afterprint', () => { if(antesDeImprimir){ antesDeImprimir = null; render(); } });
+
+  // ---------- Tema ----------
+  const btnTema = $('btnTema');
+  function temaEscuro(){
+    const t = document.documentElement.getAttribute('data-tema');
+    if(t) return t === 'escuro';
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function atualizarBotaoTema(){
+    const escuro = temaEscuro();
+    btnTema.setAttribute('aria-pressed', String(escuro));
+    btnTema.textContent = escuro ? 'Tema claro' : 'Tema escuro';
+  }
+  btnTema.addEventListener('click', () => {
+    const novo = temaEscuro() ? 'claro' : 'escuro';
+    document.documentElement.setAttribute('data-tema', novo);
+    try { localStorage.setItem('guia-tema', novo); } catch(e) { /* sem armazenamento: vale só agora */ }
+    atualizarBotaoTema();
+  });
+  if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', atualizarBotaoTema);
+  atualizarBotaoTema();
+
+  // ---------- Cabeçalho ----------
+  const c = META.contagens || {};
+  const resumo = [];
+  if(META.ano) resumo.push('Edição ' + META.ano);
+  if(c.tabelas != null) resumo.push(plural(c.tabelas, 'tabela', 'tabelas'));
+  if(c.variaveis != null) resumo.push(plural(c.variaveis, 'variável', 'variáveis'));
+  if(META.gerado_em) resumo.push('gerado em ' + dataBR(META.gerado_em) + (META.versao_etl ? ' pelo ETL ' + META.versao_etl : ''));
+  $('resumo').textContent = resumo.join(' · ');
+  if(META.gerado_em) $('rodapeGerado').textContent = 'Gerado em ' + dataBR(META.gerado_em) + (META.versao_etl ? ' pelo ETL ' + META.versao_etl : '') + '.';
+  const cab = $('cabecalho');
+  const ajustarCabecalho = () => document.documentElement.style.setProperty('--cab-altura', cab.offsetHeight + 'px');
+  if('ResizeObserver' in window) new ResizeObserver(ajustarCabecalho).observe(cab);
+  window.addEventListener('resize', ajustarCabecalho);
+  ajustarCabecalho();
+
+  lerHash();
+  ultimoHash = location.hash;
   render();
 })();
 </script>
