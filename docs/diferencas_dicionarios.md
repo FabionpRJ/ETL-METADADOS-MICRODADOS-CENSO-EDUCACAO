@@ -1,6 +1,7 @@
 # Diferenças entre os dicionários de dados: Educação Básica × Educação Superior
 
-Arquivos comparados (ambos na raiz do projeto):
+Análise feita para a decisão D18 ([decisoes.md](decisoes.md)). Planilhas
+comparadas (dicionários oficiais do INEP, que não são versionados):
 
 - **Básica**: `dicionário_dados_educação_básica.xlsx` (Censo Escolar)
 - **Superior**: `dicionario_dados_educacao_superior.xlsx` (Censo da Educação Superior)
@@ -176,7 +177,7 @@ Preenchida em 44 variáveis: Laboratório 7, Curso 10, Docente 2, Aluno 25. Nas 
 
 ## 7. Impacto no ETL (`censo_etl`) — resolvido
 
-O ETL foi adaptado para os dois dicionários (ver `docs/decisoes.md` D18):
+O ETL foi adaptado para os dois dicionários (ver [decisoes.md](decisoes.md) D18):
 
 1. **Coluna "Observação"**: lida como coluna opcional (`dicionario.colunas_opcionais`) e gravada em `var_notes`.
 2. **Tipos**: `Date` é sinônimo de `Data` (`sinonimos_tipo`) e a comparação ignora a caixa (`num` → `Num`).

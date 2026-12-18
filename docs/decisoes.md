@@ -212,7 +212,8 @@ alteração, descontinuidade), as lacunas nos anos de coleta ("2009–2025"
 escondia anos com "n"), as marcações da matriz que não são `s`/`n` (o `-` de
 2007 na Escola), o rodapé da aba ("Notas: 1) Tamanho do campo…"), títulos além
 do primeiro e textos em células fora das colunas (as notas da coluna O do
-Gestor).
+Gestor). A comparação completa dos dois dicionários está em
+[diferencas_dicionarios.md](diferencas_dicionarios.md).
 
 **Decisão.**
 
