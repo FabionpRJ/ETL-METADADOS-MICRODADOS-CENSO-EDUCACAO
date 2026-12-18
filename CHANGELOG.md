@@ -6,6 +6,8 @@ histórico detalhado, com diagnósticos e números, está em
 
 ## [Não publicado]
 
+## [2.1.0] — 2026-12-18
+
 ### Adicionado
 
 - **`censo.html` novo: o guia dos microdados** das duas pesquisas (D20, que
@@ -28,6 +30,24 @@ histórico detalhado, com diagnósticos e números, está em
 - Revisão manual: um conceito rejeitado sai também do `censo.html` (do cartão
   da variável); os quatro blocos de dados não mudam.
 
+- **Censo da Educação Superior e saída completa** (D18).
+  - `config/pesquisas/educacao_superior.toml`: registro próprio das sete
+    tabelas (IES, Local de Oferta, Biblioteca, Laboratório, Curso, Docente,
+    Aluno) em F1–F7, prefixo `ces` e saída completa ligada.
+  - Dicionário: coluna opcional "Observação" (sempre em `var_notes`), tipo
+    `Date` e tipos sem diferença de caixa; legenda de cores, destaques por
+    variável, títulos extras, rodapé e células fora das colunas passam a ser
+    guardados.
+  - Saída completa (`dicionario.saida_completa`, `--completo`, caixa
+    "Saída completa do dicionário"): `var_notes` recebe as notas "Não
+    aplicável", os destaques, os anos exatos de coleta e outras marcações da
+    matriz; `datafile.notes`, o rodapé, a legenda e os títulos extras; cada
+    tabela do `censo.html` ganha `notas`. Desligada por padrão no Censo
+    Escolar, para manter a paridade com o 1.0.
+  - A configuração guarda a pesquisa, o ano e os perfis
+    (`configuracao.para_pesquisa`); `comparar` usa o registro da pesquisa e
+    aponta mudança na Observação.
+  - Comparação dos dois dicionários em `docs/diferencas_dicionarios.md`.
 - **Um módulo de PDF por tipo de material** (D19). O ETL identifica sozinho
   se o material é do Censo Escolar ou do Censo da Educação Superior e
   encaminha os PDFs ao módulo de cada um:
@@ -52,7 +72,7 @@ histórico detalhado, com diagnósticos e números, está em
   - Testes: `test_material.py`, `test_despacho.py`, `test_ces_questionarios.py`
     (os de PDF real usam `CENSO_ETL_INSUMOS_CES`).
 - Documentação para desenvolvedores em `docs/desenvolvimento/` (visão geral,
-  ambiente, percurso de um processamento, 11 receitas de manutenção, testes,
+  ambiente, percurso de um processamento, 13 receitas de manutenção, testes,
   armadilhas, fluxo de Git/GitHub) e a aba **Ajuda → Documentação para
   desenvolvedores** no app, com seletor de guias e busca.
 - Referência dos módulos gerada do código (`scripts/gerar_referencia.py`).
@@ -88,6 +108,11 @@ histórico detalhado, com diagnósticos e números, está em
   viraram um guia no seletor da **Documentação para desenvolvedores**.
 - Docstrings em todos os módulos, classes e funções públicas (sem mudança de
   comportamento).
+
+### Corrigido
+
+- Ordenação das abas do dicionário guarda a posição canônica: some o
+  `ValueError: tuple.index` da interface com tabelas fora do registro.
 
 ## [2.0.0] — 2026-11-26
 
