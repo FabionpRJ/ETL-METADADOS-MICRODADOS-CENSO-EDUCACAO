@@ -173,7 +173,7 @@ folga (ex.: `NO_MUNICIPIO`, A150) ficaram inalteradas.
   armazenamento pelo conteúdo, não pelo `variable_format` — os valores
   chegam íntegros ao arquivo. O problema é só o formato declarado.
 
-## 8.5 EM ABERTO — HTTP 500 na escola
+## 8.5 Fora do serviço — HTTP 500 no `.sav` da escola (não resolvido)
 
 > **Fora do caminho do serviço desde §8.11.** Esta seção trata da importação do
 > `.sav` da escola, que o ETL não produz mais. Os **metadados** da escola

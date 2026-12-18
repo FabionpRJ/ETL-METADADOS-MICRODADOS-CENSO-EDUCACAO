@@ -62,6 +62,9 @@ assert not at.exception
 
 ## Paridade com o ETL_1.0
 
+Como gerar a referência e rodar: [operacao.md](../operacao.md#paridade-com-o-etl_10).
+Aqui, o que o código faz:
+
 - `scripts/rodar_cenarios.py:CENARIOS` são os 8 cenários; para cada pacote,
   `scripts/rodar_cenarios.py:cenarios_do_pacote` monta os argumentos de
   `gerar_metadados`.
