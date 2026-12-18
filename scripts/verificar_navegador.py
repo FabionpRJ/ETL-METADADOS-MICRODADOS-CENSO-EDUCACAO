@@ -5,8 +5,9 @@
 Sobe `streamlit run app.py`, abre o Chromium headless (Selenium + chromedriver
 do sistema), envia o pacote em "Gerar metadados", processa e clica em
 "Baixar metadados (ZIP)". O arquivo baixado é aberto e, havendo a referência do
-ETL_1.0 (`scripts/rodar_cenarios.py`), cada JSON, o censo.html e o relatório são
-comparados BYTE A BYTE com o cenário "completo" do mesmo pacote.
+ETL_1.0 (`scripts/rodar_cenarios.py`), cada JSON e o relatório são comparados
+BYTE A BYTE com o cenário "completo" do mesmo pacote; o censo.html, só pelo
+bloco app-data sem a chave `meta` (docs/decisoes.md D20).
 
 É o teste que o AppTest não cobre: o download passa pela rota /media do
 servidor, que a Starlette 1.8 quebrou no ETL_1.0 (docs/historico.md §8.14).
@@ -28,6 +29,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(RAIZ / "tests"))
+from comparacao import comparar_app_data  # noqa: E402
 from rodar_cenarios import _id, pasta_insumos  # noqa: E402
 
 
@@ -102,6 +105,9 @@ def comparar_com_referencia(baixado: Path, referencia: Path) -> list[str]:
             esperado = referencia / Path(nome).name
             if not esperado.is_file():
                 problemas.append(f"{nome}: ausente na referência")
+            elif nome.endswith(".html"):
+                problemas += [f"{nome}: {p}" for p in comparar_app_data(
+                    esperado.read_text(encoding="utf-8"), zf.read(nome).decode("utf-8"))]
             elif zf.read(nome) != esperado.read_bytes():
                 problemas.append(f"{nome}: bytes diferentes da referência")
         faltam = {p.name for p in referencia.iterdir() if p.suffix in (".json", ".html", ".csv")
@@ -147,7 +153,8 @@ def main() -> int:
         if problemas := comparar_com_referencia(baixado, referencia):
             print("DIFERENÇAS:\n  " + "\n  ".join(problemas))
             return 1
-        print(f"OK: o ZIP baixado pelo navegador é idêntico, arquivo a arquivo, à saída do ETL_1.0 ({referencia}).")
+        print(f"OK: o ZIP baixado pelo navegador é idêntico, arquivo a arquivo, à saída do ETL_1.0 "
+              f"(o censo.html pelo app-data; {referencia}).")
         return 0
     finally:
         driver.quit()

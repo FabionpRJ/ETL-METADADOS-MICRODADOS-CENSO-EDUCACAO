@@ -118,7 +118,11 @@ def test_so_dicionario_processa_e_mudar_opcao_descarta(dicionario_minimo):
     _widget(at.button, "Processar").click().run()
     assert not at.exception
     assert at.success[0].value.startswith("Metadados gerados — 1 .json + censo.html em ")
-    assert _textos(at.warning) == [
+    material, *lacunas = _textos(at.warning)
+    # O dicionário mínimo não tem CO_ENTIDADE nem CO_IES: a identificação avisa (D19).
+    assert material.startswith("**Material não identificado: tratado como Censo Escolar.**")
+    assert "--pesquisa" in material
+    assert lacunas == [
         "Caderno de Conceitos ausente — `var_concept` ficou vazio.",
         "Questionários ausentes — `var_qstn_qstnlit` ficou vazio.",
     ]
@@ -239,6 +243,11 @@ def test_educacao_superior_processa_e_revisa_com_a_configuracao_dela(tmp_path):
     _so_dicionario(at, dicionario)
     assert not at.exception
     assert at.multiselect[0].options == ["Tabela de Curso (F5)", "Tabela de Docente (F6)"]
+    # O material é só informado (D19): nenhum seletor, e o Caderno "não se aplica".
+    assert "Material identificado: Censo da Educação Superior (pelo conteúdo do dicionário)" in _textos(at.info)
+    assert not any("Material" in w for w in _textos(at.warning))
+    assert not [r for r in at.radio if "pesquisa" in r.label.lower() or "material" in r.label.lower()]
+    assert any("não se aplica: o Censo da Educação Superior" in m.value for m in at.markdown)
     completa = _widget(at.checkbox, "Saída completa")
     assert completa.value and completa.disabled
     _widget(at.button, "Processar").click().run()
@@ -249,6 +258,8 @@ def test_educacao_superior_processa_e_revisa_com_a_configuracao_dela(tmp_path):
                  "json/ces2025_microdados_tabela_de_docente_import_metadata_editor.json"]
     assert sorted(zipfile.ZipFile(io.BytesIO(s.resultado.zip_bytes)).namelist()) == esperados
     assert "Censo da Educação Superior" in _widget(at.expander, "Copiar resumo").code[0].value
+    # Sem Caderno no material, a falta dele não é lacuna.
+    assert not any("Caderno" in w for w in _textos(at.warning))
     s.rejeicoes.add(Rejeicao("curso", "IN_INTEGRAL", CONCEITO))
     at.switch_page(EXPLORAR).run()
     assert not at.exception

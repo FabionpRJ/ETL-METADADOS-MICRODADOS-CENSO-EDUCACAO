@@ -8,6 +8,7 @@ ele traz pode faltar na saída; no Censo Escolar, a saída padrão continua a do
 ETL_1.0 e a completa é opcional.
 """
 import json
+import re
 from pathlib import Path
 
 import openpyxl
@@ -110,7 +111,7 @@ def test_pesquisa_pelo_conteudo_do_dicionario(tmp_path, dicionario_minimo):
     assert pesquisa_do_dicionario(superior.read_bytes()) == EDUCACAO_SUPERIOR
     assert pesquisa_do_dicionario(dicionario_minimo) == ESCOLAR
     assert pesquisa_do_dicionario(b"nao e xlsx") == ESCOLAR
-    # o nome decide antes do conteúdo
+    # sem variável marcadora no conteúdo, o nome decide (D19)
     assert detectar_pesquisa_dos_insumos(dicionario_minimo, ["microdados_censup_2024.zip"]) == EDUCACAO_SUPERIOR
     assert detectar_pesquisa_dos_insumos(dicionario_minimo) == ESCOLAR
 
@@ -123,7 +124,11 @@ def test_perfil_da_educacao_superior_troca_o_registro_de_tabelas():
     cfg = carregar(pesquisa=EDUCACAO_SUPERIOR)
     assert cfg.chaves == ("ies", "local_oferta", "biblioteca", "laboratorio", "curso", "docente", "aluno")
     assert [t.fid for t in cfg.tabelas] == [f"F{i}" for i in range(1, 8)]
-    assert all(t.questionarios == () and t.secoes_caderno == () for t in cfg.tabelas)
+    # Sem Caderno; os formulários "MÓDULO" do Anexo II (D19): o de IES serve as quatro primeiras.
+    assert all(t.secoes_caderno == () for t in cfg.tabelas)
+    assert {t.chave: [sorted(a) for a in t.questionarios] for t in cfg.tabelas} == {
+        "ies": [["ies"]], "local_oferta": [["ies"]], "biblioteca": [["ies"]], "laboratorio": [["ies"]],
+        "curso": [["curso"]], "docente": [["docente"]], "aluno": [["aluno"]]}
     assert cfg.textos.prefixo_edicao == "ces"
     assert cfg.dicionario.saida_completa is True
     assert cfg.origens[1].endswith("pesquisas/educacao_superior.toml")
@@ -229,7 +234,11 @@ def test_pipeline_reconhece_a_educacao_superior_pelo_conteudo(tmp_path):
     assert "(.) Não aplicável (Curso a distância)" in integral["var_notes"]
     assert "texto solto" in integral["var_notes"]
     html = (tmp_path / "saida" / "ces2025_censo.html").read_text(encoding="utf-8")
-    assert "Censo da Educação Superior" in html and "Censo Escolar 2025" not in html
+    assert "<title>Guia dos Microdados do Censo da Educação Superior 2025</title>" in html
+    assert "Censo Escolar" not in html                       # nem no texto, nem no script
+    # Sem Caderno, sem Glossário nem Quadros (D20); o primeiro modo é o dicionário.
+    assert "Glossário" not in html and "Quadros de Referência" not in html
+    assert re.findall(r'class="mode-btn" data-mode="(\w+)"', html) == ["dicionario", "questionarios"]
 
 
 def test_censo_escolar_so_tem_saida_completa_se_pedir(tmp_path, dicionario_minimo):

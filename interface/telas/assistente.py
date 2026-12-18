@@ -16,7 +16,7 @@ from censo_etl.servico import explicar_erro
 from interface import tema
 from interface.componentes import baixar
 from interface.estado import MODO_ZIP, ArquivoEnviado, sessao
-from interface.insumos import ano_previsto, diagnostico, memo, pesquisa_prevista, preparar
+from interface.insumos import ano_previsto, diagnostico, identificacao_prevista, memo, preparar
 
 PAGINA_GERAR = "interface/paginas/gerar.py"
 _ICONE = {"tabela_nova": "🗂️", "questionario": "📝", "caderno": "📘", "coluna": "↔️", "categoria": "🔢",
@@ -49,7 +49,8 @@ def tela() -> None:
         _sem_insumos()
         return
     ano = ano_previsto(entradas)
-    pesquisa = pesquisa_prevista(entradas)
+    identificacao = identificacao_prevista(entradas)
+    pesquisa = identificacao.pesquisa
     try:
         base = memo(f"cfg:{pesquisa}:{ano}:-", lambda: configuracao.carregar(ano=ano, pesquisa=pesquisa))
     except configuracao.ConfiguracaoInvalida as exc:
@@ -57,8 +58,12 @@ def tela() -> None:
         return
     diag = diagnostico(s, entradas, base)
     origem = s.zip.nome if s.zip else entradas.nome_dicionario
-    st.caption(f"Pacote: **{origem}** · edição {diag.ano or 'não determinada'}"
+    st.caption(f"Pacote: **{origem}** · edição {diag.ano or 'não determinada'} · {identificacao.descricao()}"
                + (f" · já considera config/edicoes/{ano}.toml" if configuracao.perfil_da_edicao(ano) else ""))
+    if identificacao.aviso:
+        st.warning(identificacao.aviso)
+    st.caption("Os PDFs de cada censo são lidos pelo módulo próprio dele, escolhido sozinho pelo material "
+               "identificado; o perfil gerado aqui ajusta nomes, tabelas e marcadores, não o módulo.")
     if s.perfil and s.perfil_origem != "assistente":
         st.warning(f"O perfil **{s.perfil.nome}**, enviado em Gerar metadados, não entra neste diagnóstico; "
                    "usar o perfil gerado aqui vai substituí-lo.")

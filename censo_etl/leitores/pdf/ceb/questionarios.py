@@ -11,20 +11,13 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from censo_etl.leitores.pdf.comum.texto import texto_garbled
+
 log = logging.getLogger(__name__)
 
 _QUESTAO_RE = re.compile(r"^\s*(\d+[a-z]?)\s*[-–]\s+(.+)", re.IGNORECASE)
 # Linhas com várias questões mescladas ("CEP 10 – UF 11 – Município").
 _MULTI_QUESTAO_RE = re.compile(r"\s\d{1,2}[a-z]?\s*[-–]", re.IGNORECASE)
-
-
-def texto_garbled(texto: str) -> bool:
-    """Texto com letras duplicadas, típico de PDF mal renderizado."""
-    letras = [c for c in texto if c.isalpha()]
-    if len(letras) < 6:
-        return False
-    pares = sum(1 for a, b in zip(letras, letras[1:], strict=False) if a == b)
-    return pares / len(letras) > 0.25
 
 
 def extrair_questionario(pdf_path: Path) -> list[dict]:
@@ -112,16 +105,3 @@ def extrair_por_layout(pdf_path: Path) -> list[dict]:
             vistos.add(texto.lower())
             perguntas.append({"numero": "", "texto": texto})
     return perguntas
-
-
-class LeitorQuestionarios:
-    """Memoriza a extração por caminho: o PDF de Turma serve turma,
-    curso_tecnico e o censo.html."""
-
-    def __init__(self) -> None:
-        self._cache: dict[Path, list[dict]] = {}
-
-    def perguntas(self, pdf_path: Path) -> list[dict]:
-        if pdf_path not in self._cache:
-            self._cache[pdf_path] = extrair_questionario(pdf_path)
-        return self._cache[pdf_path]

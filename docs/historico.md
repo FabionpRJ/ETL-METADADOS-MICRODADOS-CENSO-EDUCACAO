@@ -173,7 +173,7 @@ folga (ex.: `NO_MUNICIPIO`, A150) ficaram inalteradas.
   armazenamento pelo conteúdo, não pelo `variable_format` — os valores
   chegam íntegros ao arquivo. O problema é só o formato declarado.
 
-## 8.5 EM ABERTO — HTTP 500 na escola
+## 8.5 Fora do serviço — HTTP 500 no `.sav` da escola (não resolvido)
 
 > **Fora do caminho do serviço desde §8.11.** Esta seção trata da importação do
 > `.sav` da escola, que o ETL não produz mais. Os **metadados** da escola
@@ -807,8 +807,11 @@ CSV. O 2.0 manteve o comportamento e atacou esses três pontos.
   `censo.html` não mudam.
 - O relatório de casamento ganha a coluna `revisao` **só** quando há revisão
   manual.
+- (2026-12, §13) O `censo.html` tem template novo (D20): só o bloco app-data é
+  comparado, sem a chave nova `meta`.
 
-**O que não mudou de propósito.** O template do `censo.html` (D14), as
+**O que não mudou de propósito.** O template do `censo.html` (D14; revogada
+em 2026-12 por D20, ver §13), as
 versões fixadas das dependências (D16), as decisões D1–D11, o comando de
 execução (`streamlit run app.py`, D17), os argumentos da CLI e os atalhos da
 raiz.
@@ -941,4 +944,97 @@ Censo Escolar de 2025, seis variáveis (`TP_DEPENDENCIA`,
 matriz, que cai na coluna de notas e vai para `var_notes` como no 1.0; nas
 duas últimas, a nota verdadeira foi empurrada para a coluna O, que só a saída
 completa grava.
+
+
+## 12. Um módulo de PDF por tipo de material (2026-12)
+
+**Motivação.** O tratamento dos PDFs (Caderno de Conceitos e questionários)
+era o do Censo Escolar, importado direto pelo pipeline. O pacote da Educação
+Superior não tem Caderno e seus questionários (Anexo II, "MÓDULO
+IES/CURSO/DOCENTE/ALUNO") são formulários sem numeração, em duas colunas,
+com rótulo e alternativa na mesma fonte e corpo: o leitor do Censo Escolar
+extraía 0, 0, 3 e 5 "questões" (só subtítulos), e o perfil da Educação
+Superior nem ligava as tabelas a eles. A coordenação propôs identificar o
+material e encaminhar, sem perguntar, para um módulo próprio.
+
+**O que entrou** ([decisoes.md](decisoes.md) D19), em passos com comparação
+byte a byte a cada um:
+
+1. Os quatro leitores do Censo Escolar movidos para `leitores/pdf/ceb/` e
+   `texto_garbled` para `leitores/pdf/comum/`, sem mudar a lógica.
+2. `leitores/pdf/contrato.py` e `leitores/pdf/despacho.py`; o pipeline pede o
+   módulo à pesquisa e só conhece o contrato.
+3. `leitores/material.py`: identificação (forçada > conteúdo do dicionário >
+   nomes > Censo Escolar com aviso). O conteúdo passou a valer mais que o nome.
+4. `leitores/pdf/ces/`: formulários lidos pelo layout (o marcador à esquerda
+   separa alternativa de rótulo); sem Caderno (`tem_caderno`); o pacote é
+   localizado com o perfil do material (`localizar_insumos_do_material`).
+5. Interface, CLI e assistente mostram "Material identificado: …".
+
+**Verificação.** Antes de mover qualquer código, os 8 cenários de
+`scripts/rodar_cenarios.py` foram gravados com o 2.0 nos 5 pacotes do Censo
+Escolar e no da Educação Superior (`.referencia/antes_modulos`, igual à
+referência do 1.0). Depois de cada passo:
+
+| Passo | Censo Escolar (5 pacotes × 8 cenários) | Educação Superior |
+|---|---|---|
+| 1–3 | JSONs, censo.html, relatórios e caches idênticos byte a byte; no log, só a linha "Material identificado" | idêntico byte a byte |
+| 4–5 | idem | 46 arquivos mudam de propósito: 272 de 806 variáveis com `var_qstn_qstnlit`, 4 questionários no censo.html; somem 9 avisos de Caderno e os de questionário ausente |
+
+`pytest -m lento` (paridade com o 1.0) passou nos 5 pacotes no fim. Uma
+armadilha da comparação: `tests/comparacao.py` tira as chaves de bastidor só
+do lado da referência (feito para 1.0 × 2.0) e acusa diferença ao comparar
+2.0 com 2.0; o `diff` byte a byte é a prova nesse caso.
+
+**O que ficou pendente.** O limiar de casamento da Educação Superior é o do
+Censo Escolar: 144 dos 272 casamentos ficam entre 0,50 e 0,59, com acertos e
+erros misturados. `insumos/pacote.eh_caderno_pelo_texto` continua procurando
+"censo escolar" na 1ª página (roda antes de o material ser conhecido;
+inofensivo para a Educação Superior, que não tem Caderno).
+
+
+## 13. `censo.html` modernizado: guia das duas pesquisas (2026-12)
+
+**Motivação.** O template do 1.0 (D14) foi escrito para o Censo Escolar de
+2025: o título dizia "Caderno de Conceitos — Censo Escolar 2025" em qualquer
+edição, a Educação Superior era atendida trocando frases por `replace` na
+gravação (`_TEXTOS_EDUCACAO_SUPERIOR`), as fontes vinham do Google (rede) e as
+notas de tabela da saída completa (D18) não tinham lugar na página. O dono do
+projeto autorizou revogar D14 ([decisoes.md](decisoes.md) D20).
+
+**Regra de paridade nova.** `tests/comparacao.py:comparar_app_data` compara
+só o bloco `<script id="app-data">`: o objeto (com a ordem das chaves) e os
+bytes, sem a chave `meta`, que é nova e muda a cada execução (data de
+geração). O HTML em volta não é mais comparado. As chaves `conceitos`,
+`quadros`, `questionarios` e `dicionario` continuam idênticas às do 1.0 com a
+configuração padrão.
+
+**O que entrou.** Títulos, fonte e modos por pesquisa em `[textos.censo_html]`
+(sem `if pesquisa` nem `replace`; os modos do Caderno somem por
+`tem_caderno`); o `{ano}` do título vem da edição; o bloco `meta`; e o
+template novo (página inicial, links diretos, busca sem acento com filtros,
+cartão de variável com linha do tempo, notas de tabela e selo de nome
+repetido, CSV, impressão, tema escuro, teclado, celular, sem rede, desenho
+sob demanda). Para mostrar o conceito casado em cada variável, o casamento de
+conceitos passou a rodar antes da gravação do `censo.html` (mesmo resultado;
+muda só a ordem de duas linhas do log).
+
+**Verificação.**
+
+| O quê | Resultado |
+|---|---|
+| `pytest -m lento` | 5 pacotes do Censo Escolar idênticos (app-data sem `meta`); os 2 testes com os formulários reais da Educação Superior também passam (com `CENSO_ETL_INSUMOS_CES`) |
+| páginas reais no Chromium (CEB 2025, CES 2025; 1366 px e 390 px) | sem erro de console, nenhum recurso carregado da rede, nada vaza da largura no celular |
+| prévia dentro de `iframe srcdoc` (como na interface) | links internos, troca de modo e copiar nome funcionam |
+| `scripts/verificar_navegador.py` (upload → processar → download no Chromium, `ceb2025_CSV.zip`) | JSONs e relatório idênticos byte a byte ao 1.0; censo.html idêntico pelo app-data (o script passou a compará-lo assim) |
+
+**Armadilha achada.** Dentro de um `iframe srcdoc`, um link `href="#…"` é
+resolvido contra o endereço da página-mãe e carrega a mãe dentro do iframe.
+A página trata os links internos em JavaScript.
+
+**Revisão manual.** Como a página passou a mostrar o conceito casado, um
+conceito rejeitado na revisão também sai dela
+(`saidas/censo_html.py:retirar_conceitos`, chamado por
+`analise/revisao.py:regerar`); antes, o `censo.html` nunca mudava com a
+revisão porque não trazia casamentos.
 

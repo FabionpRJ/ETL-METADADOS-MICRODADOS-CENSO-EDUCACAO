@@ -28,7 +28,7 @@ Eles complementam, sem copiar, a documentação que já existe em `docs/`:
 - [especificacao.md](../especificacao.md) — o contrato: a regra de cada campo;
 - [configuracao.md](../configuracao.md) — cada chave de `config/`;
 - [operacao.md](../operacao.md) — comandos, paridade, medições;
-- [decisoes.md](../decisoes.md) — por que as regras são como são (D1–D17);
+- [decisoes.md](../decisoes.md) — por que as regras são como são (D1–D20);
 - [historico.md](../historico.md) — cada mudança, com diagnóstico e números.
 
 ## Regras desta pasta

@@ -1,4 +1,4 @@
-# Configuração do Streamlit. Em servidor, ajuste [server] (ver README.md).
+# Configuração do Streamlit. Em servidor, ajuste [server] (ver docs/instalacao_servidor.md).
 
 [server]
 # O ZIP completo do INEP passa do padrão (200 MB).

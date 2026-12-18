@@ -35,6 +35,7 @@ constantes de domínio, o formato (TOML).
 | `ResultadoTabela` | os mesmos campos + `tabela`, `enriquecimento`, `pontos_questao`, `pontos_conceito`, `questionarios` | exploração e revisão em memória |
 | `insumos.localizar_questionario(pasta, tabela)` | continua; novo `localizar_questionarios` (lista) | vários questionários por tabela |
 | `mapear_conceitos_por_variavel(conceitos, variaveis)` | + argumento opcional `pontuacoes` | pontuação para a exploração |
+| `gerar_censo_html(..., pesquisa)` (template do 1.0, textos trocados por `replace`) | `gerar_censo_html(..., *, pesquisa=, ano=, tem_caderno=, ligacoes=)`; template novo, textos de `[textos.censo_html]`, bloco `meta` | o guia das duas pesquisas (D20) |
 | `servico.empacotar(resultado)` | continua; novos `artefatos`, `zip_de`, `aplicar_revisao`, `resumo_para_copiar`, `estimar_segundos` | downloads avulsos e revisão |
 | `ler_dicionario(caminho)` | aceita também `bytes` | interface e assistente trabalham com uploads |
 | CLI: `--tabelas` das ferramentas `.sav` só aceitava as seis | qualquer tabela; padrão = as que têm JSON | tabelas novas (F7+) |

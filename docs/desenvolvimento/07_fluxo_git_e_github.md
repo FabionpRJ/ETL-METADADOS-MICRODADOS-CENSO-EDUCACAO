@@ -51,7 +51,8 @@ resumo, quem revisa confere:
 
 1. Em `main`, com tudo verde e a paridade rodada.
 2. `CHANGELOG.md`: mova "Não publicado" para `[X.Y.Z] — data`.
-3. `git tag vX.Y.Z` e, no servidor, siga "Atualização" no README
+3. `git tag vX.Y.Z` e, no servidor, siga "Atualização" em
+   [instalacao_servidor.md](../instalacao_servidor.md)
    (`git pull`, `pip install -r requirements.txt`, reiniciar o serviço).
 
 ## Nunca versionar

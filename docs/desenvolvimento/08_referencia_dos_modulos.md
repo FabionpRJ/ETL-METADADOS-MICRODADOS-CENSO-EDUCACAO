@@ -15,7 +15,7 @@ Sem Streamlit; usado pela interface, pela CLI e pelos testes.
 
 ### [`censo_etl/__init__.py`](../../censo_etl/__init__.py)
 
-ETL de metadados do Censo Escolar (INEP) para o World Bank Metadata Editor.
+ETL de metadados do Censo Escolar e do Censo da Educação Superior (INEP) para o World Bank Metadata Editor.
 
 Ponto de entrada da biblioteca: `censo_etl.pipeline.gerar_metadados`.
 Especificação completa em docs/especificacao.md.
@@ -47,6 +47,7 @@ Pendências que o assistente reconhece:
 | questionario      | PDF de questionário sem tabela nesta edição,   | ignorar, questionário da tabela X       |
 |                   | ou PDF que o nome não classifica               |                                         |
 | caderno           | nenhum PDF se diz Caderno de Conceitos         | nenhum, o PDF X é o Caderno             |
+|                   | (só no material que publica Caderno)           |                                         |
 | coluna            | coluna do dicionário lida pela posição         | aceitar o cabeçalho, manter             |
 | categoria         | categoria em notação nova ("1 = Sim")          | aceitar a notação, manter como nota     |
 | tipo              | tipo fora de Num/Char/Data                     | equivale a Num/Char/Data, manter        |
@@ -55,6 +56,10 @@ Pendências que o assistente reconhece:
 A sugestão de cada pendência é conservadora: quando a escolha é decisão de
 conteúdo (ligar um questionário a outra tabela, dizer que um código é
 imputação), a sugestão é não mudar nada.
+
+O módulo que lê os PDFs (Censo Escolar ou Educação Superior) não é pendência:
+segue o material identificado (`leitores/material`, `leitores/pdf/despacho`).
+Layout novo de PDF é código, no módulo do material (`leitores/pdf/<material>/`).
 
 Não grava nada: devolve o texto do perfil.
 
@@ -155,7 +160,7 @@ Público:
 
 - classe `Rejeicao` — Um campo de uma variável cujo casamento foi rejeitado na revisão.
 - `aplicar(extra: EnriquecimentoVariavel, campos: set[str]) -> EnriquecimentoVariavel` — Cópia do enriquecimento sem os `campos` rejeitados.
-- `regerar(resultado: ResultadoExecucao, rejeicoes: set[Rejeicao]) -> dict[str, bytes]` — `{nome do arquivo: bytes}` dos JSONs e do relatório com as rejeições aplicadas.
+- `regerar(resultado: ResultadoExecucao, rejeicoes: set[Rejeicao], censo_html: bytes | None=None) -> dict[str, bytes]` — `{nome do arquivo: bytes}` dos JSONs e do relatório com as rejeições aplicadas.
 - `para_json(rejeicoes: set[Rejeicao], ano: str | None=None) -> bytes` — Arquivo de revisão para guardar e retomar depois.
 - `de_json(conteudo: bytes) -> set[Rejeicao]` — Lê um arquivo de `para_json`. Erro de formato → ValueError com a causa.
 
@@ -190,9 +195,12 @@ Linha de comando.
 
 `--perfil` aplica um perfil de edição (o arquivo que o Assistente de nova
 edição gera) por cima da configuração padrão e de `config/edicoes/<ano>.toml`.
-A pesquisa (Censo Escolar ou da Educação Superior) sai do nome e do conteúdo
-do dicionário, ou de `--pesquisa`; a da Educação Superior aplica
+O material (Censo Escolar ou da Educação Superior) é identificado sozinho,
+pelo conteúdo do dicionário e, se ele não disser, pelos nomes; cada comando
+mostra "Material identificado: …". Ele escolhe o módulo que lê os PDFs
+(`leitores/pdf/ceb` ou `leitores/pdf/ces`) e, na Educação Superior, aplica
 `config/pesquisas/educacao_superior.toml` antes do perfil da edição.
+`--pesquisa` só serve para forçar quando a identificação falhar.
 
 Os scripts da raiz do ETL_1.0 (gerar_json_metadata_editor.py, criar_sav_vazio.py,
 popular_sav.py) continuam aqui, com os mesmos argumentos.
@@ -297,6 +305,8 @@ Público:
 - classe `ValoresEspeciais` — config/valores_especiais.toml: marcadores e frases dos códigos especiais.
 - classe `Casamento` — config/casamento.toml: limiares e regras de pontuação dos casamentos.
 - classe `Formato` — config/formato.toml: largura, decimais e convenções de estatísticas.
+- classe `ModoCensoHtml` — Um botão de modo do censo.html: a chave do bloco de dados e o rótulo.
+- classe `TextosCensoHtml` — [textos.censo_html]: títulos e textos do censo.html de cada pesquisa (D20).
 - classe `Textos` — config/textos.toml: textos fixos gravados nos metadados.
 - classe `Configuracao` — A configuração inteira, imutável, com índices derivados memorizados.
   - `primeiro_fid_novo(self) -> int` — fid das tabelas novas: F7, F8, … (depois do maior fid conhecido).
@@ -594,8 +604,45 @@ Público:
 - `abas_do_dicionario(fonte) -> list[AbaDescoberta] | None` — `descobrir_abas` sobre caminho, `bytes` ou file-like. Ilegível → None.
 - `tabelas_em_ordem(abas: list[AbaDescoberta]) -> list[AbaDescoberta]` — Só as abas que são tabela, na ordem de `ler_dicionario`.
 - `pesquisa_do_dicionario(fonte) -> str` — `EDUCACAO_SUPERIOR` se o dicionário tem uma variável de `textos.variaveis_educacao_superior` (ex.: CO_IES); senão `ESCOLAR`. Para quando o nome do arquivo não diz a pesquisa. Ilegível → `ESCOLAR`.
-- `detectar_pesquisa_dos_insumos(dicionario, nomes=()) -> str` — A pesquisa pelos nomes (do dicionário, se for caminho, e de `nomes`) e, se eles não disserem que é a Educação Superior, pelo conteúdo do dicionário.
+- `detectar_pesquisa_dos_insumos(dicionario, nomes=()) -> str` — A pesquisa do material: `leitores.material.identificar_material` (o conteúdo do dicionário vale mais que os nomes; ver docs/decisoes.md D19).
 - `tabelas_do_dicionario(fonte) -> list[str]` — Chaves das tabelas do dicionário, na ordem de `ler_dicionario`. Ilegível → [].
+
+### [`censo_etl/leitores/material.py`](../../censo_etl/leitores/material.py)
+
+Identificação do tipo de material: Censo Escolar ou Censo da Educação Superior.
+
+    identificacao = identificar_material(dicionario, nomes, forcada=None)
+    identificacao.pesquisa      # edicao.ESCOLAR | edicao.EDUCACAO_SUPERIOR
+    identificacao.descricao()   # "Material identificado: Censo Escolar (pelo conteúdo do dicionário)"
+
+Sinais, do mais forte para o mais fraco:
+
+1. **forçada** — `--pesquisa` na CLI ou `pesquisa=` na API: vence tudo;
+2. **conteúdo do dicionário** — variáveis que só existem num dos censos
+   (`textos.variaveis_<pesquisa>`: `CO_ENTIDADE`, `CO_IES`); decide quando só
+   um censo aparece;
+3. **nomes** — do dicionário, do zip e dos PDFs (`textos.marcadores_<pesquisa>`);
+4. **nada decidiu** — Censo Escolar, como sempre foi, mas com aviso.
+
+Quando conteúdo e nome discordam, vence o conteúdo, com aviso que cita os dois.
+
+`localizar_insumos_do_material(raiz)` localiza os insumos de uma árvore
+extraída com o perfil do material: os questionários de cada censo têm nomes
+próprios ("MÓDULO CURSO" só é questionário no perfil da Educação Superior).
+
+O que este módulo NÃO faz: registrar nada no log nem escolher o módulo de PDF
+(quem chama mostra `descricao()`/`aviso`; o módulo vem de `pdf.despacho`,
+de onde também vem o nome do censo).
+
+Público:
+
+- classe `Identificacao` — Qual censo publicou o material, por qual sinal e o que avisar.
+  - `nome(self) -> str` — Nome do censo, o mesmo do módulo de PDF que trata o material.
+  - `descricao(self) -> str` — Frase informativa para a tela e o log.
+- `pesquisas_no_conteudo(fonte) -> dict[str, str]` — `{pesquisa: variável que a denunciou}` achadas no dicionário (caminho ou bytes). Ilegível → {}.
+- `pesquisas_nos_nomes(nomes) -> set[str]` — Pesquisas cujos marcadores aparecem em algum dos nomes (só o nome do arquivo).
+- `identificar_material(dicionario, nomes=(), forcada: str | None=None) -> Identificacao` — Qual censo publicou o material (ver a docstring do módulo).
+- `localizar_insumos_do_material(raiz: Path, nomes=(), forcada: str | None=None) -> tuple[InsumosLocalizados, Identificacao | None]` — Insumos da árvore `raiz`, localizados com o perfil do material, e a identificação (None sem dicionário). Se o material é o da configuração ativa, é a mesma localização de `insumos.localizar_insumos`.
 
 ### [`censo_etl/leitores/pdf/__init__.py`](../../censo_etl/leitores/pdf/__init__.py)
 
@@ -603,7 +650,26 @@ Extração dos PDFs do INEP (questionários e Caderno de Conceitos).
 
 Só extraem; o casamento com as variáveis fica em `censo_etl.casamento`.
 
-### [`censo_etl/leitores/pdf/caderno_conceitos.py`](../../censo_etl/leitores/pdf/caderno_conceitos.py)
+### [`censo_etl/leitores/pdf/ceb/__init__.py`](../../censo_etl/leitores/pdf/ceb/__init__.py)
+
+Módulo do Censo Escolar da Educação Básica (CEB): Caderno de Conceitos e questionários.
+
+Os leitores daqui são os do ETL_1.0 (paridade byte a byte, docs/decisoes.md):
+
+- `questionarios` — questões numeradas ("1 - Nome") e, no formulário de Turma,
+  rótulos por corpo de fonte;
+- `caderno_secoes` — blocos CONCEITOS/ORIENTAÇÕES por seção (escola, turma, pessoa física);
+- `caderno_conceitos` — conceitos pela tipografia, para o censo.html e var_concept;
+- `caderno_quadros` — os seis quadros de referência do anexo.
+
+`TRATADOR` os expõe pelo contrato comum (`leitores/pdf/contrato`). Nada do
+Censo da Educação Superior entra aqui.
+
+Público:
+
+- classe `TratadorCEB` — Censo Escolar: tem Caderno de Conceitos e questionários numerados.
+
+### [`censo_etl/leitores/pdf/ceb/caderno_conceitos.py`](../../censo_etl/leitores/pdf/ceb/caderno_conceitos.py)
 
 Caderno de Conceitos estruturado por CONCEITO — fonte do censo.html e de `var_concept`.
 
@@ -619,7 +685,7 @@ Público:
 
 - `extrair_conceitos(caminho_pdf: Path) -> list[dict]` — Conceitos do Caderno (lidos pela tipografia), das páginas de conceitos até o 1º quadro.
 
-### [`censo_etl/leitores/pdf/caderno_quadros.py`](../../censo_etl/leitores/pdf/caderno_quadros.py)
+### [`censo_etl/leitores/pdf/ceb/caderno_quadros.py`](../../censo_etl/leitores/pdf/ceb/caderno_quadros.py)
 
 Quadros de referência do anexo do Caderno de Conceitos (tabelas do PDF).
 
@@ -634,7 +700,7 @@ Público:
 - classe `Quadro` — Um quadro de referência: cabeçalho que o localiza e leitor das linhas.
 - `extrair_quadros(caminho_pdf: Path) -> list[dict]` — Os seis quadros de referência do anexo do Caderno.
 
-### [`censo_etl/leitores/pdf/caderno_secoes.py`](../../censo_etl/leitores/pdf/caderno_secoes.py)
+### [`censo_etl/leitores/pdf/ceb/caderno_secoes.py`](../../censo_etl/leitores/pdf/ceb/caderno_secoes.py)
 
 Caderno de Conceitos em blocos por seção — fonte de `var_txt` e `var_qstn_ivuinstr`.
 
@@ -650,7 +716,7 @@ Público:
 
 - `extrair_secoes(caminho_pdf: Path) -> dict[str, dict[str, list]]` — Blocos CONCEITOS/ORIENTAÇÕES do Caderno, por seção (escola, turma, pessoa física).
 
-### [`censo_etl/leitores/pdf/questionarios.py`](../../censo_etl/leitores/pdf/questionarios.py)
+### [`censo_etl/leitores/pdf/ceb/questionarios.py`](../../censo_etl/leitores/pdf/ceb/questionarios.py)
 
 Questões dos questionários PDF: `[{"numero", "texto"}]`.
 
@@ -660,10 +726,115 @@ fonte maior que o das alternativas (`extrair_por_layout`).
 
 Público:
 
-- `texto_garbled(texto: str) -> bool` — Texto com letras duplicadas, típico de PDF mal renderizado.
 - `extrair_questionario(pdf_path: Path) -> list[dict]` — Questões numeradas; se não houver nenhuma, rótulos de campo por layout.
 - `extrair_por_layout(pdf_path: Path) -> list[dict]` — Rótulos de campo de um questionário NÃO numerado.
+
+### [`censo_etl/leitores/pdf/ces/__init__.py`](../../censo_etl/leitores/pdf/ces/__init__.py)
+
+Módulo do Censo da Educação Superior (CES).
+
+O CES não publica Caderno de Conceitos (o pacote traz só o Leia-me e notas
+informativas), então as leituras do Caderno devolvem vazio e `tem_caderno` é
+falso: a falta dele não é lacuna. Os questionários são os formulários
+"MÓDULO" do Anexo II, sem numeração e em duas colunas — ver `questionarios`.
+
+`TRATADOR` cumpre o contrato comum (`leitores/pdf/contrato`). Nada do Censo
+Escolar entra aqui.
+
+Público:
+
+- classe `TratadorCES` — Censo da Educação Superior: sem Caderno; formulários lidos pelo layout.
+
+### [`censo_etl/leitores/pdf/ces/questionarios.py`](../../censo_etl/leitores/pdf/ces/questionarios.py)
+
+Rótulos de campo dos formulários "MÓDULO" do Censo da Educação Superior.
+
+    [{"numero": "", "texto": "Nome do Curso"}, ...]
+
+Os formulários do Anexo II (MÓDULO IES, CURSO, DOCENTE, ALUNO) não numeram
+as perguntas e põem até dois rótulos por linha. Rótulo e alternativa usam a
+mesma fonte e o mesmo corpo; o que os separa é o desenho: **cada alternativa
+tem um marcador (círculo ou caixa) logo à esquerda**, o rótulo não. Então:
+
+1. palavras → linhas (mesmo topo) → trechos (cortados por vão horizontal);
+2. descarta cabeçalho de página (corpo grande), título de seção (negrito ou
+   caixa alta), texto sobreposto (duas camadas de texto no mesmo lugar) e
+   alternativas (marcador à esquerda);
+3. trecho que começa em minúscula, "(" ou "-" logo abaixo de um rótulo da
+   mesma coluna é continuação dele; sem rótulo acima, é fragmento e cai fora.
+
+O núcleo (`rotulos_de_palavras`) é função pura sobre as palavras e os
+marcadores, testável sem PDF. `numero` fica vazio: o documento não numera.
+
+O que este módulo NÃO faz: ler o Caderno (o CES não tem) nem casar rótulos com
+variáveis (`enriquecimento/casamento`).
+
+Público:
+
+- `rotulos_de_palavras(palavras: list[dict], marcadores: Sequence[dict]=()) -> list[str]` — Rótulos de campo de uma página, na ordem de leitura.
+- `extrair_questionario(pdf_path: Path) -> list[Questao]` — Rótulos de campo do formulário, sem repetição (a 1ª ocorrência vale).
+
+### [`censo_etl/leitores/pdf/comum/__init__.py`](../../censo_etl/leitores/pdf/comum/__init__.py)
+
+O que é igual no tratamento dos PDFs de todos os tipos de material.
+
+### [`censo_etl/leitores/pdf/comum/leitor.py`](../../censo_etl/leitores/pdf/comum/leitor.py)
+
+Memo da extração de questionários por caminho, para qualquer tipo de material.
+
+O que este módulo NÃO faz: ler PDF (recebe a função do módulo do material).
+
+Público:
+
 - classe `LeitorQuestionarios` — Memoriza a extração por caminho: o PDF de Turma serve turma, curso_tecnico e o censo.html.
+
+### [`censo_etl/leitores/pdf/comum/texto.py`](../../censo_etl/leitores/pdf/comum/texto.py)
+
+Utilitários de texto extraído de PDF, iguais para todos os tipos de material.
+
+O que este módulo NÃO faz: abrir PDF nem saber de que censo ele é.
+
+Público:
+
+- `texto_garbled(texto: str) -> bool` — Texto com letras duplicadas, típico de PDF mal renderizado.
+
+### [`censo_etl/leitores/pdf/contrato.py`](../../censo_etl/leitores/pdf/contrato.py)
+
+Contrato entre os módulos de PDF (um por tipo de material) e o resto do ETL.
+
+Todo módulo — `leitores/pdf/ceb`, `leitores/pdf/ces`, … — entrega exatamente
+estas estruturas; `pipeline`, `enriquecimento/`, `saidas/` e `interface/` só
+conhecem o contrato, nunca o módulo que o cumpriu. As formas são as que o ETL
+sempre gravou (dicts com estas chaves), para que os JSONs, os caches e o
+censo.html não mudem um byte.
+
+O que este módulo NÃO faz: ler PDF, escolher o módulo (`despacho`) nem casar
+textos com variáveis (`enriquecimento/casamento`).
+
+Público:
+
+- classe `Questao` — Uma pergunta (ou rótulo de campo) de questionário. `numero` vazio quando o documento não numera: inventar seria enganoso.
+- classe `FontesCaderno` — O que o Caderno de Conceitos rende, já casado por seção.
+- classe `TratadorMaterial` — O que um módulo de tipo de material oferece ao pipeline.
+
+### [`censo_etl/leitores/pdf/despacho.py`](../../censo_etl/leitores/pdf/despacho.py)
+
+Despacho: qual módulo trata os PDFs de cada tipo de material.
+
+    tratador = tratador_para(pesquisa)      # pesquisa: edicao.PESQUISAS
+    tratador.extrair_questionario(pdf)
+
+É o único lugar que conhece os módulos. Para um tipo de material novo: crie
+`leitores/pdf/<tipo>/` com um `TRATADOR` que cumpra `contrato.TratadorMaterial`
+e acrescente-o a `_TRATADORES` (receita em
+docs/desenvolvimento/04_receitas_de_manutencao.md).
+
+O que este módulo NÃO faz: identificar o material (`leitores/material`) nem ler PDF.
+
+Público:
+
+- `tratador_para(pesquisa: str) -> TratadorMaterial` — O módulo que trata os PDFs da `pesquisa`; `EntradaInvalida` se não houver.
+- `pesquisas_registradas() -> tuple[str, ...]` — As pesquisas que têm módulo (para conferir que nenhuma ficou sem).
 
 ### [`censo_etl/logs.py`](../../censo_etl/logs.py)
 
@@ -688,8 +859,10 @@ o que foi fornecido. O progresso vai para o logger `censo_etl` e, se dado,
 para o callback `progresso(fração, mensagem)`; os avisos também são
 devolvidos em `ResultadoExecucao.avisos`.
 
-A pesquisa — Censo Escolar ou da Educação Superior — é deduzida do nome e do
-conteúdo do dicionário quando `pesquisa` não vem, e a configuração é
+A pesquisa — Censo Escolar ou da Educação Superior — é identificada pelo
+conteúdo e pelo nome do dicionário quando nem `pesquisa` nem `identificacao`
+vêm (`leitores.material`), e decide o módulo que lê os PDFs
+(`leitores.pdf.despacho`). A configuração é
 recarregada para ela se for preciso (`configuracao.para_pesquisa`: o registro
 de tabelas e os textos da Educação Superior vêm de config/pesquisas/). A
 saída completa (D18) segue `dicionario.saida_completa` da configuração, salvo
@@ -704,7 +877,7 @@ Público:
 
 - classe `ResultadoTabela` — Resumo e dados em memória de uma tabela processada.
 - classe `ResultadoExecucao` — O que `gerar_metadados` devolve: caminhos gravados, tabelas e avisos.
-- `gerar_metadados(caminho_dicionario: Path, pasta_saida: Path, pasta_questionarios: Path | None=None, caminho_caderno: Path | None=None, *, ano: str | None=None, pesquisa: str | None=None, tabelas_alvo: list[str] | None=None, gerar_html: bool=True, incluir_questionarios: bool=True, saida_completa: bool | None=None, configuracao: Configuracao | None=None, progresso: Progresso | None=None, cancelar: Cancelar | None=None) -> ResultadoExecucao` — Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
+- `gerar_metadados(caminho_dicionario: Path, pasta_saida: Path, pasta_questionarios: Path | None=None, caminho_caderno: Path | None=None, *, ano: str | None=None, pesquisa: str | None=None, identificacao: Identificacao | None=None, tabelas_alvo: list[str] | None=None, gerar_html: bool=True, incluir_questionarios: bool=True, saida_completa: bool | None=None, configuracao: Configuracao | None=None, progresso: Progresso | None=None, cancelar: Cancelar | None=None) -> ResultadoExecucao` — Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
 - `configuracao_ativa(cfg: Configuracao | None)` — Contexto que ativa `cfg` (ou não muda nada, se None).
 - `enriquecer(tabela: TabelaDicionario, questoes: list[str], caderno: dict[str, dict], conceitos: dict[str, dict]) -> tuple[dict[str, EnriquecimentoVariavel], dict[str, float]]` — Enriquecimento de cada variável e a pontuação da questão casada.
 - `linhas_do_relatorio(tabela: TabelaDicionario, enriquecimento: dict[str, EnriquecimentoVariavel], pontos_questao: dict[str, float], revisao: dict[str, str] | None=None) -> list[LinhaRelatorio]` — Uma linha por variável. `revisao` ({variável: resumo}) preenche a coluna de revisão manual, que só existe quando houve revisão.
@@ -715,25 +888,36 @@ Artefatos gerados: JSON do Metadata Editor, relatório de casamento e censo.html
 
 ### [`censo_etl/saidas/censo_html.py`](../../censo_etl/saidas/censo_html.py)
 
-censo.html: página autocontida com dicionário, Caderno e questionários.
+censo.html: o guia dos microdados, uma página autocontida e sem rede.
 
 Os dados vão como JSON no marcador `__APP_DATA__` do template, dentro de
-`<script id="app-data" type="application/json">`, com quatro chaves:
-`conceitos`, `quadros`, `questionarios`, `dicionario`. Cada modo da página só
-aparece se a sua fonte veio preenchida.
+`<script id="app-data" type="application/json">`, com as chaves `conceitos`,
+`quadros`, `questionarios` e `dicionario` (idênticas às do ETL_1.0 com a
+configuração padrão) e, por último, `meta` (pesquisa, títulos, edição, data de
+geração, versão do ETL e contagens; docs/decisoes.md D20). Na saída completa
+(D18), as notas de cada variável trazem também o que a linha do dicionário tem
+a mais, e cada tabela ganha a chave `notas` (rodapé, legenda, títulos extras).
 
-O template é o do ETL_1.0 (docs/decisoes.md D14), escrito para o Censo
-Escolar: para o Censo da Educação Superior, os textos fixos que nomeiam o
-Censo Escolar são trocados na hora de gravar (`_TEXTOS_EDUCACAO_SUPERIOR`).
-Na saída completa (D18), as notas de cada variável trazem também o que a
-linha do dicionário tem a mais, e cada tabela ganha a chave `notas` (rodapé,
-legenda, títulos extras), que vai no bloco de dados.
+Os títulos, o subtítulo, a fonte e os botões de modo vêm de
+`[textos.censo_html]` da configuração ativa (o perfil de cada pesquisa os
+sobrescreve) e entram no template por marcadores, já escapados. Os modos do
+Caderno de Conceitos somem quando o material não o publica (`tem_caderno`).
+
+O que este módulo NÃO faz: ler PDFs nem o dicionário, decidir casamentos ou
+saber qual pesquisa é qual (nenhum `if pesquisa == …`).
 
 Público:
 
 - `montar_dicionario(tabelas: dict[str, TabelaDicionario]) -> list[dict]` — Bloco `dicionario`: uma entrada por aba, com as variáveis como estão na planilha.
 - `montar_questionario(tabela: str, pdf: Path, perguntas: list[dict]) -> dict` — Título = nome do arquivo sem o ano final ("Turma 2025" → "Turma").
-- `gerar_censo_html(destino: Path, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], pesquisa: str='escolar') -> Path` — Grava o censo.html com os quatro blocos de dados no template.
+- `modos_da_pagina(textos: TextosCensoHtml, tem_caderno: bool) -> tuple[ModoCensoHtml, ...]` — Os botões de modo da configuração, sem os do Caderno quando o material não o tem.
+- `montar_ligacoes(questionarios_por_tabela: dict[str, list[str]], conceitos: dict[str, dict[str, dict]]) -> dict` — `meta.ligacoes`: os questionários de cada tabela (ids do bloco `questionarios`) e o conceito casado a cada variável (`{tabela: {variável: título}}`, o mesmo de `var_concept`). Só o que existe entra.
+- `contagens(conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict]) -> dict[str, int]` — `meta.contagens`: o tamanho de cada bloco de dados.
+- `valores_especiais(dicionario: list[dict]) -> list[dict]` — Códigos especiais (pelo rótulo, como nos metadados: D1) e "(.)" de aplicabilidade.
+- `data_de_geracao() -> str` — Hoje, em ISO; `SOURCE_DATE_EPOCH` fixa a data para builds reprodutíveis.
+- `montar_meta(textos: TextosCensoHtml, pesquisa: str, ano: str | None, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], ligacoes: dict | None=None) -> dict` — Bloco `meta` (D20): o que a página mostra no cabeçalho e na página inicial.
+- `retirar_conceitos(pagina: bytes, rejeitados: dict[str, set[str]]) -> bytes` — O censo.html sem o conceito casado das variáveis `{tabela: {variável}}` em `meta.ligacoes`.
+- `gerar_censo_html(destino: Path, conceitos: list[dict], quadros: list[dict], questionarios: list[dict], dicionario: list[dict], *, pesquisa: str='escolar', ano: str | None=None, tem_caderno: bool=True, ligacoes: dict | None=None) -> Path` — Grava o censo.html: os quatro blocos de dados, o `meta` e os textos da configuração.
 
 ### [`censo_etl/saidas/metadata_editor.py`](../../censo_etl/saidas/metadata_editor.py)
 
@@ -858,11 +1042,11 @@ Público:
 
 - classe `ResultadoApp` — O que sobrevive ao rerun depois de processar.
 - `assinatura(uploads: list, opcoes: tuple) -> tuple` — Identidade de uma execução (arquivos enviados + opções).
-- `avisos_de_lacunas(ano: str | None, tem_caderno: bool, tem_questionarios: bool) -> list[str]` — Lacunas que ficam na tela junto do download, para ninguém tomar o resultado por completo.
+- `avisos_de_lacunas(ano: str | None, tem_caderno: bool, tem_questionarios: bool, pesquisa: str=ESCOLAR) -> list[str]` — Lacunas que ficam na tela junto do download, para ninguém tomar o resultado por completo. A falta do Caderno só é lacuna no material que publica um (`pdf.despacho`: o Censo da Educação Superior não publica).
 - `artefatos(resultado: ResultadoExecucao) -> dict[str, bytes]` — `{nome no zip: bytes}`: `json/*.json`, censo.html e relatório. Caches ficam de fora.
 - `zip_de(arquivos: dict[str, bytes]) -> bytes` — Zip em memória dos `{nome no zip: bytes}`, na ordem dada.
 - `empacotar(resultado: ResultadoExecucao) -> bytes` — Zip de download: `json/*.json`, censo.html e relatório. Caches ficam de fora.
-- `aplicar_revisao(arquivos: dict[str, bytes], regerados: dict[str, bytes]) -> dict[str, bytes]` — Os artefatos com os JSONs e o relatório regerados pela revisão.
+- `aplicar_revisao(arquivos: dict[str, bytes], regerados: dict[str, bytes]) -> dict[str, bytes]` — Os artefatos com os JSONs, o relatório e o censo.html regerados pela revisão.
 - `mensagem_sucesso(r: ResultadoApp) -> str` — Mensagem da tela de resultado: nº de JSONs, censo.html e duração.
 - `estimar_segundos(tem_caderno: bool, tem_questionarios: bool) -> tuple[float, float]` — Faixa (mínimo, máximo) do tempo de processamento, para avisar antes de começar.
 - `texto_estimativa(tem_caderno: bool, tem_questionarios: bool) -> str` — Frase da estimativa de tempo mostrada antes de processar.
@@ -904,7 +1088,7 @@ Peças de interface reutilizadas pelas telas.
 Público:
 
 - `mostrar_reconhecimento(rec: Reconhecimento, *, expandido: bool | None=None) -> None` — O que o pacote trouxe, o que cada coisa virou e o que ficou de fora.
-- `painel_cobertura(tem_caderno: bool, tem_questionarios: bool) -> None` — Antes de processar: quais campos a seleção atual preenche.
+- `painel_cobertura(tem_caderno: bool, tem_questionarios: bool, *, material_tem_caderno: bool=True, material: str='Censo Escolar') -> None` — Antes de processar: quais campos a seleção atual preenche. Sem Caderno no material (`material_tem_caderno` falso), os campos dele não se aplicam.
 - classe `JanelaLog` — Mostra as últimas `LOG_MAX` linhas do log numa caixa de código.
 - `baixar(rotulo: str, dados: bytes, nome: str, *, chave: str | None=None, primario: bool=False, icone: str | None=None) -> None` — Botão de download que não reexecuta o script (`on_click="ignore"`).
 
@@ -978,7 +1162,8 @@ Público:
 - classe `Entradas` — O que a sessão traz, já conferido, em qualquer dos dois modos.
 - `preparar(s: Sessao) -> Entradas | None` — Entradas da sessão; None sem dicionário. Zip ilegível ou sem dicionário → EntradaInvalida.
 - `ano_previsto(entradas: Entradas) -> str | None` — Ano pela cascata do 1.0, só pelos nomes (o processamento confirma).
-- `pesquisa_prevista(entradas: Entradas) -> str` — Censo Escolar ou da Educação Superior: pelos nomes e, se eles não disserem, pelo conteúdo do dicionário (memorizado).
+- `identificacao_prevista(entradas: Entradas) -> Identificacao` — Qual censo publicou o material (`leitores.material`: conteúdo do dicionário, depois os nomes), memorizado. Só informa: nada pede ao usuário.
+- `pesquisa_prevista(entradas: Entradas) -> str` — A pesquisa de `identificacao_prevista`.
 - `configuracao_da_sessao(s: Sessao, ano: str | None, pesquisa: str=ESCOLAR) -> configuracao.Configuracao` — Padrão + perfil da `pesquisa` + `config/edicoes/<ano>.toml` + o perfil enviado (ou vindo do assistente).
 - `abas(entradas: Entradas, cfg: configuracao.Configuracao) -> list[AbaDescoberta]` — Abas descobertas no dicionário, com a configuração `cfg` (memorizado).
 - `reconhecimento(s: Sessao, entradas: Entradas, cfg: configuracao.Configuracao) -> Reconhecimento | None` — Relatório de reconhecimento das entradas, com a configuração `cfg` (memorizado).

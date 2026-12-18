@@ -9,8 +9,10 @@ o que foi fornecido. O progresso vai para o logger `censo_etl` e, se dado,
 para o callback `progresso(fração, mensagem)`; os avisos também são
 devolvidos em `ResultadoExecucao.avisos`.
 
-A pesquisa — Censo Escolar ou da Educação Superior — é deduzida do nome e do
-conteúdo do dicionário quando `pesquisa` não vem, e a configuração é
+A pesquisa — Censo Escolar ou da Educação Superior — é identificada pelo
+conteúdo e pelo nome do dicionário quando nem `pesquisa` nem `identificacao`
+vêm (`leitores.material`), e decide o módulo que lê os PDFs
+(`leitores.pdf.despacho`). A configuração é
 recarregada para ela se for preciso (`configuracao.para_pesquisa`: o registro
 de tabelas e os textos da Educação Superior vêm de config/pesquisas/). A
 saída completa (D18) segue `dicionario.saida_completa` da configuração, salvo
@@ -48,12 +50,17 @@ from censo_etl.enriquecimento.casamento import (
 from censo_etl.enriquecimento.valores_especiais import IMPUTACAO, parece_sentinela, separar_codigos_especiais
 from censo_etl.erros import EntradaInvalida, ProcessamentoCancelado
 from censo_etl.insumos.pacote import localizar_questionarios
-from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos, ler_dicionario
-from censo_etl.leitores.pdf.caderno_conceitos import extrair_conceitos
-from censo_etl.leitores.pdf.caderno_quadros import extrair_quadros
-from censo_etl.leitores.pdf.caderno_secoes import extrair_secoes
-from censo_etl.leitores.pdf.questionarios import LeitorQuestionarios
-from censo_etl.saidas.censo_html import gerar_censo_html, montar_dicionario, montar_questionario
+from censo_etl.leitores.dicionario import ler_dicionario
+from censo_etl.leitores.material import Identificacao, identificar_material
+from censo_etl.leitores.pdf.comum.leitor import LeitorQuestionarios
+from censo_etl.leitores.pdf.contrato import FontesCaderno, TratadorMaterial
+from censo_etl.leitores.pdf.despacho import tratador_para
+from censo_etl.saidas.censo_html import (
+    gerar_censo_html,
+    montar_dicionario,
+    montar_ligacoes,
+    montar_questionario,
+)
 from censo_etl.saidas.metadata_editor import EnriquecimentoVariavel, gravar_json
 from censo_etl.saidas.relatorio import LinhaRelatorio, gravar_relatorio
 
@@ -92,6 +99,7 @@ class ResultadoExecucao:
     """O que `gerar_metadados` devolve: caminhos gravados, tabelas e avisos."""
     ano: str | None
     pesquisa: str = "escolar"                 # edicao.ESCOLAR ou edicao.EDUCACAO_SUPERIOR
+    identificacao: Identificacao | None = None   # como a pesquisa foi identificada
     saida_completa: bool = False              # D18: tudo o que o dicionário traz foi gravado
     jsons: list[Path] = field(default_factory=list)
     censo_html: Path | None = None
@@ -104,13 +112,6 @@ class ResultadoExecucao:
     configuracao_usada: Configuracao | None = field(default=None, repr=False)
 
 
-@dataclass
-class _FontesCaderno:
-    secoes_por_variavel: dict[str, dict[str, dict]]   # var_txt / var_qstn_ivuinstr
-    conceitos: list[dict]                             # censo.html e var_concept
-    quadros: list[dict]
-
-
 def gerar_metadados(
     caminho_dicionario: Path,
     pasta_saida: Path,
@@ -119,6 +120,7 @@ def gerar_metadados(
     *,
     ano: str | None = None,
     pesquisa: str | None = None,
+    identificacao: Identificacao | None = None,
     tabelas_alvo: list[str] | None = None,
     gerar_html: bool = True,
     incluir_questionarios: bool = True,
@@ -129,8 +131,10 @@ def gerar_metadados(
 ) -> ResultadoExecucao:
     """Gera os metadados. `ano` já detectado pelo chamador (None = saída sem ano).
 
-    `pesquisa` (`edicao.PESQUISAS`; None = deduzida do nome e do conteúdo do
-    dicionário) decide o registro de tabelas, os textos e var_universe.
+    `pesquisa` (`edicao.PESQUISAS`) força o material; `identificacao`, se quem
+    chama já identificou (`leitores.material.identificar_material`), é usada
+    como veio; sem as duas, o material é identificado aqui. A pesquisa decide
+    o registro de tabelas, os textos, var_universe e o módulo dos PDFs.
 
     `saida_completa` (None = `dicionario.saida_completa` da configuração, que
     o perfil da Educação Superior liga) grava tudo o que o dicionário traz (D18).
@@ -140,13 +144,16 @@ def gerar_metadados(
     levanta `ProcessamentoCancelado`.
     """
     etapas = _Etapas(progresso, cancelar)
-    cfg = _configuracao_da_pesquisa(configuracao, caminho_dicionario, pesquisa)
+    ident = _identificar(configuracao, caminho_dicionario, pesquisa, identificacao)
+    cfg = _configuracao_da_pesquisa(configuracao, ident.pesquisa)
     with configuracao_ativa(cfg), _coletar_avisos() as avisos:
+        _registrar_material(ident)
         completa = cfg.dicionario.saida_completa if saida_completa is None else saida_completa
         resultado = _executar(caminho_dicionario, pasta_saida, pasta_questionarios,
                               caminho_caderno, ano, cfg.pesquisa, completa, tabelas_alvo, gerar_html,
                               incluir_questionarios, cfg, etapas)
     resultado.avisos = avisos
+    resultado.identificacao = ident
     resultado.configuracao = cfg.origens
     resultado.configuracao_usada = cfg
     etapas.avancar(1.0, "Concluído")
@@ -158,16 +165,29 @@ def configuracao_ativa(cfg: Configuracao | None):
     return configuracao.usar(cfg)
 
 
-def _configuracao_da_pesquisa(cfg: Configuracao | None, caminho_dicionario: Path,
-                              pesquisa: str | None) -> Configuracao:
-    """`cfg` (ou a ativa) recarregada para a pesquisa pedida ou deduzida do dicionário."""
-    base = cfg or configuracao.ativa()
-    if pesquisa is None:
-        with configuracao.usar(base):
-            pesquisa = detectar_pesquisa_dos_insumos(caminho_dicionario)
-    elif pesquisa not in PESQUISAS:
+def _identificar(cfg: Configuracao | None, caminho_dicionario: Path, pesquisa: str | None,
+                 identificacao: Identificacao | None) -> Identificacao:
+    """A identificação dada, a forçada por `pesquisa` ou a deduzida do dicionário."""
+    if identificacao is not None:
+        if pesquisa is not None and pesquisa != identificacao.pesquisa:
+            raise EntradaInvalida(f"pesquisa={pesquisa!r} contradiz a identificação dada "
+                                  f"({identificacao.pesquisa!r}).")
+        return identificacao
+    if pesquisa is not None and pesquisa not in PESQUISAS:
         raise EntradaInvalida(f"Pesquisa desconhecida: {pesquisa!r} (use {', '.join(PESQUISAS)}).")
-    return configuracao.para_pesquisa(base, pesquisa)
+    with configuracao.usar(cfg or configuracao.ativa()):
+        return identificar_material(caminho_dicionario, forcada=pesquisa)
+
+
+def _configuracao_da_pesquisa(cfg: Configuracao | None, pesquisa: str) -> Configuracao:
+    """`cfg` (ou a ativa) recarregada para a pesquisa."""
+    return configuracao.para_pesquisa(cfg or configuracao.ativa(), pesquisa)
+
+
+def _registrar_material(ident: Identificacao) -> None:
+    log.info(ident.descricao())
+    if ident.aviso:
+        log.warning(ident.aviso)
 
 
 class _Etapas:
@@ -214,14 +234,18 @@ def _executar(
     resultado = ResultadoExecucao(ano=ano, pesquisa=pesquisa, saida_completa=saida_completa)
 
     etapas.avancar(_FRACAO_DICIONARIO, "Lendo o Caderno de Conceitos")
-    leitor = LeitorQuestionarios()
+    tratador = tratador_para(pesquisa)   # o módulo de PDF do material
+    leitor = LeitorQuestionarios(tratador.extrair_questionario)
     pdfs_por_tabela = _localizar_questionarios(pasta_questionarios, todas, alvo)
-    caderno = _ler_caderno(caminho_caderno, pasta_saida, todas, cfg)
+    caderno = (_ler_caderno(caminho_caderno, pasta_saida, todas, cfg, tratador) if tratador.tem_caderno
+               else _sem_caderno(caminho_caderno, tratador))
 
     etapas.avancar(_FRACAO_CADERNO, "Lendo os questionários e gerando o censo.html")
+    # Os conceitos casam antes do censo.html, que mostra o conceito de cada variável.
+    conceitos, pontos_conceito = _casar_conceitos(todas, caderno) if tratador.tem_caderno else ({}, {})
     resultado.censo_html = _censo_html(pasta_saida, ano, todas, caderno, pdfs_por_tabela, leitor,
-                                       gerar_html, incluir_questionarios, pesquisa)
-    conceitos, pontos_conceito = _casar_conceitos(todas, caderno)
+                                       gerar_html, incluir_questionarios, pesquisa, tratador.tem_caderno,
+                                       conceitos)
 
     linhas_relatorio: list[LinhaRelatorio] = []
     for i, (chave, tabela) in enumerate(alvo.items()):
@@ -230,7 +254,7 @@ def _executar(
         pdfs = pdfs_por_tabela.get(chave, [])
         resumo, linhas = _processar_tabela(
             tabela, pasta_saida, ano, [p["texto"] for pdf in pdfs for p in leitor.perguntas(pdf)],
-            caderno.secoes_por_variavel.get(chave, {}), conceitos.get(chave, {}))
+            caderno.secoes_por_variavel.get(chave, {}), conceitos.get(chave, {}), tratador.tem_caderno)
         resumo.pontos_conceito = pontos_conceito.get(chave, {})
         resumo.questionarios = [pdf.name for pdf in pdfs]
         resultado.tabelas.append(resumo)
@@ -255,21 +279,27 @@ def _registrar_inicio(caminho_dicionario: Path, ano: str | None) -> None:
                     prefixo_edicao(None))
 
 
-def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: _FontesCaderno,
+def _censo_html(pasta_saida: Path, ano: str | None, todas: dict, caderno: FontesCaderno,
                 pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios,
-                gerar_html: bool, incluir_questionarios: bool, pesquisa: str) -> Path | None:
+                gerar_html: bool, incluir_questionarios: bool, pesquisa: str,
+                tem_caderno: bool, conceitos: dict[str, dict[str, dict]]) -> Path | None:
     """Questionários estruturados (lidos mesmo sem HTML: aquecem o leitor) e o censo.html."""
-    questionarios_html = _questionarios_html(pdfs_por_tabela, leitor) if incluir_questionarios else []
+    ids_por_pdf: dict[str, str] = {}
+    questionarios_html = (_questionarios_html(pdfs_por_tabela, leitor, ids_por_pdf)
+                          if incluir_questionarios else [])
     if not incluir_questionarios:
         log.info("  Questionários (PDF) não serão incluídos no censo.html.")
     if not gerar_html:
         log.info("  Geração de censo.html desativada pelo usuário.")
         return None
+    ligacoes = montar_ligacoes(
+        {chave: [ids_por_pdf[p.name] for p in pdfs if p.name in ids_por_pdf]
+         for chave, pdfs in pdfs_por_tabela.items()}, conceitos)
     return _gravar_censo_html(pasta_saida / nome_censo_html(ano), caderno, questionarios_html,
-                              montar_dicionario(todas), pesquisa)
+                              montar_dicionario(todas), pesquisa, ano, tem_caderno, ligacoes)
 
 
-def _casar_conceitos(todas: dict, caderno: _FontesCaderno) -> tuple[dict, dict[str, dict[str, float]]]:
+def _casar_conceitos(todas: dict, caderno: FontesCaderno) -> tuple[dict, dict[str, dict[str, float]]]:
     """`var_concept` de todas as tabelas do dicionário, e a pontuação de cada casamento."""
     pontos: dict[str, dict[str, float]] = {}
     conceitos = mapear_conceitos_por_variavel(
@@ -322,8 +352,9 @@ def _impressao_casamento(cfg: Configuracao) -> str:
     return "" if configuracao.e_padrao(cfg, *secoes) else cfg.impressao(*secoes)
 
 
-def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict, cfg: Configuracao) -> _FontesCaderno:
-    """As duas leituras do Caderno, cada uma com seu cache versionado."""
+def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict, cfg: Configuracao,
+                 tratador: TratadorMaterial) -> FontesCaderno:
+    """As duas leituras do Caderno (pelo módulo do material), cada uma com seu cache versionado."""
     variaveis = {chave: t.variaveis for chave, t in todas.items()}
     nomes = {chave: [v.nome for v in vs] for chave, vs in variaveis.items()}
 
@@ -336,7 +367,7 @@ def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict, cfg: Conf
     elif caminho and caminho.is_file():
         log.info("  Extraindo conceitos do Caderno: %s ...", caminho.name)
         try:
-            secoes = mapear_secoes_por_variavel(extrair_secoes(caminho), variaveis)
+            secoes = mapear_secoes_por_variavel(tratador.extrair_secoes(caminho), variaveis)
         except Exception as exc:
             log.error("Não foi possível ler o Caderno: %s", exc)
         else:
@@ -357,16 +388,28 @@ def _ler_caderno(caminho: Path | None, pasta_saida: Path, todas: dict, cfg: Conf
             if dados is not None:
                 log.info("  Conceitos já estruturados: %s (leitura do PDF dispensada)", caminho_cache.name)
             else:
-                dados = {"conceitos": extrair_conceitos(caminho), "quadros": extrair_quadros(caminho)}
+                dados = {"conceitos": tratador.extrair_conceitos(caminho), "quadros": tratador.extrair_quadros(caminho)}
                 cache.gravar(caminho_cache, impressao, dados)
             conceitos, quadros = dados["conceitos"], dados["quadros"]
         except Exception as exc:
             log.warning("Não foi possível extrair conceitos/quadros do Caderno: %s", exc)
-    return _FontesCaderno(secoes or {}, conceitos, quadros)
+    return FontesCaderno(secoes or {}, conceitos, quadros)
 
 
-def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios) -> list[dict]:
-    """Um bloco por PDF (o de Turma serve duas tabelas e aparece uma vez)."""
+def _sem_caderno(caminho: Path | None, tratador: TratadorMaterial) -> FontesCaderno:
+    """Material sem Caderno de Conceitos: nada a ler, e a falta não é lacuna."""
+    log.info("Caderno de Conceitos: o %s não publica um; var_concept, var_txt e var_qstn_ivuinstr "
+             "não se aplicam.", tratador.nome)
+    if caminho:
+        log.info("  %s ignorado: não é material do %s.", caminho.name, tratador.nome)
+    return FontesCaderno({}, [], [])
+
+
+def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQuestionarios,
+                        ids_por_pdf: dict[str, str] | None = None) -> list[dict]:
+    """Um bloco por PDF (o de Turma serve duas tabelas e aparece uma vez).
+
+    `ids_por_pdf`, se dado, recebe `{nome do PDF: id do bloco}`."""
     blocos, vistos = [], set()
     for chave, pdfs in pdfs_por_tabela.items():
         for i, pdf in enumerate(pdfs):
@@ -375,21 +418,24 @@ def _questionarios_html(pdfs_por_tabela: dict[str, list[Path]], leitor: LeitorQu
             vistos.add(pdf.name)
             if perguntas := leitor.perguntas(pdf):
                 blocos.append(montar_questionario(chave if i == 0 else f"{chave}_{i + 1}", pdf, perguntas))
+                if ids_por_pdf is not None:
+                    ids_por_pdf[pdf.name] = blocos[-1]["id"]
     if blocos:
         log.info("  Questionários estruturados: %d pergunta(s) em %d questionário(s).",
                  sum(len(b["perguntas"]) for b in blocos), len(blocos))
     return blocos
 
 
-def _gravar_censo_html(destino: Path, caderno: _FontesCaderno,
-                       questionarios: list[dict], dicionario: list[dict], pesquisa: str) -> Path | None:
+def _gravar_censo_html(destino: Path, caderno: FontesCaderno,
+                       questionarios: list[dict], dicionario: list[dict], pesquisa: str,
+                       ano: str | None, tem_caderno: bool, ligacoes: dict) -> Path | None:
     if not (caderno.conceitos or caderno.quadros or questionarios or dicionario):
         log.warning("Nenhuma fonte disponível; censo.html não será gerado.")
         return None
-    log.info("Gerando censo.html (dicionário + Caderno de Conceitos + questionários)...")
+    log.info("Gerando censo.html (guia dos microdados)...")
     try:
         caminho = gerar_censo_html(destino, caderno.conceitos, caderno.quadros, questionarios, dicionario,
-                                   pesquisa)
+                                   pesquisa=pesquisa, ano=ano, tem_caderno=tem_caderno, ligacoes=ligacoes)
     except Exception as exc:
         log.warning("Não foi possível gerar censo.html: %s", exc)
         return None
@@ -447,8 +493,10 @@ def _processar_tabela(
     questoes: list[str],
     caderno: dict[str, dict],
     conceitos: dict[str, dict],
+    tem_caderno: bool = True,
 ) -> tuple[ResultadoTabela, list[LinhaRelatorio]]:
-    """JSON da tabela, linhas do relatório e avisos."""
+    """JSON da tabela, linhas do relatório e avisos (sem os do Caderno, se o
+    material não tem um)."""
     enriquecimento, pontos_questao = enriquecer(tabela, questoes, caderno, conceitos)
     caminho = gravar_json(tabela, pasta_saida, ano, enriquecimento)
     linhas = linhas_do_relatorio(tabela, enriquecimento, pontos_questao)
@@ -469,11 +517,11 @@ def _processar_tabela(
         n_imputacao=n_imputacao, n_nao_resposta=n_nao_resposta,
         tabela=tabela, enriquecimento=enriquecimento, pontos_questao=pontos_questao,
     )
-    _registrar_tabela(resumo, sentinelas_sem_marcador)
+    _registrar_tabela(resumo, sentinelas_sem_marcador, tem_caderno)
     return resumo, linhas
 
 
-def _registrar_tabela(r: ResultadoTabela, sentinelas_sem_marcador: list[str]) -> None:
+def _registrar_tabela(r: ResultadoTabela, sentinelas_sem_marcador: list[str], tem_caderno: bool = True) -> None:
     """Linha de resumo e avisos da tabela. Tabela sem nenhum metadado semântico
     é sempre sintoma de problema, por isso é avisada."""
     n = r.n_variaveis
@@ -493,7 +541,7 @@ def _registrar_tabela(r: ResultadoTabela, sentinelas_sem_marcador: list[str]) ->
     elif r.n_com_questao == 0:
         log.warning("%s: %d questões extraídas, mas nenhuma casou com as variáveis — "
                     "var_qstn_qstnlit vazio.", nome, r.n_questoes)
-    if r.n_com_conceito == 0:
+    if tem_caderno and r.n_com_conceito == 0:
         log.warning("%s: nenhum conceito do Caderno casou — var_concept ficará vazio nas %d variáveis.",
                     nome, n)
     if r.n_imputacao or r.n_nao_resposta:

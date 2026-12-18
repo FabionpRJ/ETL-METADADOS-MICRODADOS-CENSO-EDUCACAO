@@ -160,6 +160,8 @@ sinônimo de tipo).
 
 ## D14. O `censo.html` continua com o template do 1.0
 
+> **Substituída por D20** (abaixo; 2026-12, com autorização do dono do projeto). Mantida aqui como registro.
+
 **Contexto.** O prompt do 2.0 permitia modernizar o template, desde que o
 bloco de dados ficasse idêntico.
 
@@ -210,7 +212,8 @@ alteração, descontinuidade), as lacunas nos anos de coleta ("2009–2025"
 escondia anos com "n"), as marcações da matriz que não são `s`/`n` (o `-` de
 2007 na Escola), o rodapé da aba ("Notas: 1) Tamanho do campo…"), títulos além
 do primeiro e textos em células fora das colunas (as notas da coluna O do
-Gestor).
+Gestor). A comparação completa dos dois dicionários está em
+[diferencas_dicionarios.md](diferencas_dicionarios.md).
 
 **Decisão.**
 
@@ -234,15 +237,101 @@ Gestor).
    dicionário: só o dicionário da Educação Superior a tem, então a saída do
    Censo Escolar não muda.
 
-**Custo aceito.** O template do `censo.html` (D14) continua o do 1.0; na
+**Custo aceito.** ~~O template do `censo.html` (D14) continua o do 1.0; na
 Educação Superior os textos fixos que nomeiam o Censo Escolar são trocados
 na gravação, e as notas da tabela vão no bloco de dados sem lugar próprio na
-página. As duas linhas repetidas da Biblioteca (o INEP publica
+página.~~ Revisto por D20: os títulos e textos de cada pesquisa vêm da
+configuração (`[textos.censo_html]`) e as notas da tabela têm um quadro no
+topo da tabela na página. As duas linhas repetidas da Biblioteca (o INEP publica
 `IN_MOBILIARIO_ADAPTADO` e `IN_ACERVO_FORMATO_ESPECIAL` duas vezes) seguem
 para o JSON como estão, com o alerta de nome repetido.
 
 **Status.** O prefixo `ces` e a redação das frases novas (`config/textos.toml`)
 merecem revisão de quem conhece o domínio.
+
+---
+
+## D19. Um módulo de PDF por tipo de material, escolhido pela identificação
+
+**Contexto.** O tratamento do Caderno de Conceitos e dos questionários foi
+escrito para o Censo Escolar e é validado byte a byte contra o 1.0 (D12). O
+Censo da Educação Superior não publica Caderno e seus questionários (Anexo II,
+"MÓDULO IES/CURSO/DOCENTE/ALUNO") são formulários sem numeração, em duas
+colunas, que o leitor do Censo Escolar não lê (0 a 5 "questões" por PDF).
+Ajeitar o leitor do Censo Escolar para os dois o encheria de exceções e
+arriscaria a paridade. A proposta da coordenação: identificar o material e
+encaminhar, sem perguntar ao usuário, para o módulo adequado.
+
+**Decisão.**
+
+1. **Identificação** (`censo_etl/leitores/material.py:identificar_material`),
+   do sinal mais forte para o mais fraco: a pesquisa **forçada**
+   (`--pesquisa`); o **conteúdo do dicionário** (`textos.variaveis_escolar`:
+   `CO_ENTIDADE`; `textos.variaveis_educacao_superior`: `CO_IES`), que decide
+   quando só um lado aparece; os **nomes** do dicionário, do zip e dos PDFs
+   (`textos.marcadores_escolar`, `textos.marcadores_educacao_superior`); e,
+   sem nenhum sinal, Censo Escolar **com aviso**. Conteúdo e nome em
+   desacordo: vale o conteúdo, com aviso. Isto revê a ordem do item 1 de D18,
+   em que o nome vinha antes do conteúdo.
+2. **Despacho** (`censo_etl/leitores/pdf/despacho.py:tratador_para`): cada
+   pesquisa tem um módulo (`leitores/pdf/ceb/`, `leitores/pdf/ces/`) que cumpre
+   o contrato `leitores/pdf/contrato.py` (`Questao`, `FontesCaderno`,
+   `TratadorMaterial`). O resto do ETL só conhece o contrato. O que é igual
+   nos dois fica em `leitores/pdf/comum/`; nada de um censo entra no módulo
+   do outro.
+3. **Censo Escolar:** os leitores de sempre, só movidos. Saída idêntica.
+4. **Educação Superior:** sem Caderno (`tem_caderno` falso; a falta dele não é
+   lacuna nem alerta). Os formulários são lidos pelo layout: alternativa é o
+   trecho com marcador (círculo) logo à esquerda; o resto, menos cabeçalhos,
+   títulos e texto sobreposto, é rótulo de campo, com `numero` vazio. O
+   formulário de IES serve também Local de Oferta, Biblioteca e Laboratório.
+5. **Transparência:** a interface e a CLI mostram "Material identificado: …";
+   nenhuma pede que se escolha o módulo.
+
+**Custo aceito.** Na Educação Superior, `var_qstn_qstnlit` passa a vir dos
+formulários (272 de 806 variáveis no pacote de 2025), pelo mesmo casamento e
+limiar do Censo Escolar: 144 desses casamentos ficam na faixa 0,50–0,59, onde
+há acertos ("Cor/Raça do Aluno") e erros ("Número do endereço" →
+"Endereço do Local de Oferta"). O relatório de casamento mostra todos.
+A heurística de layout foi calibrada nos formulários de 2025.
+
+**Status.** A ordem nova da identificação (item 1) e o limiar de casamento da
+Educação Superior merecem revisão do dono do projeto (tabela abaixo).
+
+---
+
+## D20. `censo.html` modernizado; paridade só no bloco app-data
+
+**Contexto.** D14 manteve o template do 1.0 byte a byte. Com duas pesquisas,
+isso obrigava a trocar frases do Censo Escolar por `replace` na gravação
+(`_TEXTOS_EDUCACAO_SUPERIOR`), deixava o ano "2025" fixo no título (errado em
+qualquer outra edição), carregava fontes do Google (rede, proibida em
+operação) e não dava lugar às notas de tabela da saída completa (D18). O dono
+do projeto autorizou revogar D14.
+
+**Decisão.**
+
+1. **Template novo** (`censo_etl/saidas/templates/censo_template.html`), com a
+   mesma paleta (tinta e dourado) e tipografia (serifada nos títulos, mono nos
+   códigos), sem fontes externas, sem logotipo nem marca do INEP ou do
+   governo, e com o aviso de que o guia é derivado dos documentos oficiais,
+   não publicado pelo INEP.
+2. **Paridade só no bloco app-data.** O objeto JSON de
+   `<script id="app-data">` (chaves `conceitos`, `quadros`, `questionarios`,
+   `dicionario`, o que vai dentro e a ordem das chaves) continua idêntico ao
+   do 1.0 com a configuração padrão do Censo Escolar. O HTML em volta não é
+   mais comparado.
+3. **Chave nova `meta`** no app-data (pesquisa, nome curto, ano, títulos,
+   data de geração, versão do ETL e contagens), que o comparador ignora de
+   propósito (`tests/comparacao.py`): ela muda a cada execução.
+4. **Textos por pesquisa são configuração**: `[textos.censo_html]` em
+   `config/textos.toml` (Censo Escolar) e no perfil da pesquisa. O `{ano}` do
+   título é o da edição. Os modos sem Caderno somem pelo `tem_caderno` do
+   contrato, não pelo nome da pesquisa.
+
+**Custo aceito.** O `censo.html` do 2.0 não é mais byte a byte o do 1.0; quem
+comparava o arquivo inteiro passa a comparar o app-data sem `meta`. A página
+nova é maior (mais JavaScript e CSS), sem dependência de rede.
 
 ---
 
@@ -260,3 +349,5 @@ O 2.0 deixou cada uma configurável, sem decidir:
 | Atualizar o Streamlit | `requirements.txt` + `scripts/verificar_navegador.py` | 1.58 |
 | Prefixo de saída da Educação Superior (D18) | `textos.prefixo_edicao` em `config/pesquisas/educacao_superior.toml` | `ces` |
 | Saída completa por padrão também no Censo Escolar (D18) | `dicionario.saida_completa` em `config/dicionario.toml` (quebra a paridade com o 1.0) | desligada |
+| Conteúdo do dicionário antes do nome na identificação do material (D19) | `censo_etl/leitores/material.py:identificar_material` | conteúdo primeiro |
+| Limiar de casamento das questões na Educação Superior (D19) | `[casamento]` em `config/pesquisas/educacao_superior.toml` | o do Censo Escolar |

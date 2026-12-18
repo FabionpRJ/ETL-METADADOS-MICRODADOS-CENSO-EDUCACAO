@@ -16,6 +16,7 @@ import json
 from dataclasses import dataclass
 
 from censo_etl.pipeline import ResultadoExecucao, linhas_do_relatorio
+from censo_etl.saidas.censo_html import retirar_conceitos
 from censo_etl.saidas.metadata_editor import (
     EnriquecimentoVariavel,
     montar_payload,
@@ -70,13 +71,22 @@ def _por_variavel(rejeicoes: set[Rejeicao], tabela: str) -> dict[str, set[str]]:
     return campos
 
 
-def regerar(resultado: ResultadoExecucao, rejeicoes: set[Rejeicao]) -> dict[str, bytes]:
+def regerar(resultado: ResultadoExecucao, rejeicoes: set[Rejeicao],
+            censo_html: bytes | None = None) -> dict[str, bytes]:
     """`{nome do arquivo: bytes}` dos JSONs e do relatório com as rejeições aplicadas.
 
     O relatório ganha a coluna `revisao` ("rejeitado: questao, conceito").
+    `censo_html`, os bytes originais da página: com conceito rejeitado, ela
+    volta sem ele no cartão da variável (`meta.ligacoes`); o resto não muda.
     Precisa do resultado completo do pipeline (com `tabela` e `enriquecimento`).
     """
     arquivos: dict[str, bytes] = {}
+    conceitos = {}
+    for r in rejeicoes:
+        if r.campo == CONCEITO:
+            conceitos.setdefault(r.tabela, set()).add(r.variavel)
+    if censo_html is not None and conceitos and resultado.censo_html is not None:
+        arquivos[resultado.censo_html.name] = retirar_conceitos(censo_html, conceitos)
     linhas = []
     for r in resultado.tabelas:
         if r.tabela is None:

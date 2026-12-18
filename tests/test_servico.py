@@ -26,6 +26,10 @@ def test_avisos_de_lacunas():
     assert avisos_de_lacunas("2025", True, True) == []
     avisos = avisos_de_lacunas(None, False, False)
     assert len(avisos) == 3 and "`ceb_microdados_tabela_*`" in avisos[0]
+    # Educação Superior: não publica Caderno, então a falta dele não é lacuna (D19).
+    assert avisos_de_lacunas("2025", False, True, "educacao_superior") == []
+    assert avisos_de_lacunas("2025", False, True, "escolar") == [
+        "Caderno de Conceitos ausente — `var_concept` ficou vazio."]
 
 
 def test_empacotar_deixa_caches_de_fora(tmp_path):

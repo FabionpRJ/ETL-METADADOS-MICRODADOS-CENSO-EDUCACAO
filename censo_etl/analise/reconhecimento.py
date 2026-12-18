@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from censo_etl.configuracao import ativa
 from censo_etl.dominio.edicao import detectar_ano_em_cascata
 from censo_etl.dominio.tabelas import por_chave
 from censo_etl.insumos.leitura_csv import cabecalho_de_bytes, identificar_tabela_por_cabecalho
@@ -37,6 +38,7 @@ from censo_etl.insumos.pacote import (
     primeira_linha_zip,
 )
 from censo_etl.leitores.dicionario import AbaDescoberta, abas_do_dicionario
+from censo_etl.leitores.pdf.despacho import tratador_para
 
 DICIONARIO = "Dicionário"
 ABA = "Aba do dicionário"
@@ -215,7 +217,19 @@ def _abas(r: Reconhecimento, dicionario: str | None, ler, abas) -> list[AbaDesco
 
 
 def _caderno(r: Reconhecimento, legivel: dict[str, str], achados) -> None:
-    """O Caderno, os PDFs que não são Caderno nem questionário e o alerta de ausência."""
+    """O Caderno, os PDFs que não são Caderno nem questionário e o alerta de
+    ausência — que só vale para material que publica Caderno (o da
+    configuração ativa; `pdf.despacho`)."""
+    material = tratador_para(ativa().pesquisa)
+    if not material.tem_caderno:
+        for n in legivel:
+            if n.lower().endswith(".pdf") and n not in achados.questionarios:
+                motivo = ("documento complementar ou leia-me (pelo nome)" if nome_nao_e_caderno(n)
+                          else "nome não indica questionário")
+                r.itens.append(Item(OUTRO, legivel[n], "—", False, motivo))
+        r.notas.append(f"O {material.nome} não publica Caderno de Conceitos: var_concept, var_txt e "
+                       "var_qstn_ivuinstr não se aplicam a este material.")
+        return
     outros = [n for n in legivel if n.lower().endswith(".pdf")
               and n not in achados.questionarios and n != achados.caderno]
     for n in outros:

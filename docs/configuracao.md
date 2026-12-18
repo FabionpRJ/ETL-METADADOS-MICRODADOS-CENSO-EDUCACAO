@@ -169,6 +169,28 @@ impressão da configuração entra na impressão digital).
 | `legenda` | `Legenda de destaques do dicionário: {itens}.` — saída completa, em `datafile.notes` |
 | `outro_titulo` | `Título também presente na aba: {titulo}` — saída completa, em `datafile.notes` |
 
+### `[textos.censo_html]`: o guia dos microdados
+
+Títulos e textos do `censo.html` ([decisoes.md](decisoes.md) D20). Entram na
+página já escapados e no bloco `meta` do app-data; o perfil da pesquisa os
+sobrescreve em `[textos.censo_html]`.
+
+| Chave | Censo Escolar (padrão) | Educação Superior (perfil) |
+|---|---|---|
+| `titulo` | `Guia dos Microdados do Censo Escolar {ano}` | `Guia dos Microdados do Censo da Educação Superior {ano}` |
+| `subtitulo` | `Dicionário de variáveis, conceitos, quadros de referência e questionários da coleta` | `Dicionário de variáveis e formulários de coleta (Anexo II, módulos IES, Curso, Docente e Aluno)` |
+| `fonte` | `Dicionário de Dados da Educação Básica, Caderno de Conceitos e questionários do INEP` | `Dicionário de Dados do Censo da Educação Superior e formulários do Anexo II do INEP` |
+| `unidade` | `escola / matrícula / turma / docente / gestor` | `IES / curso / docente / aluno` |
+| `nome_curto` | `Censo Escolar` | `Censo da Educação Superior` |
+| `modos` | Glossário, Dicionário, Quadros, Questionários | Dicionário, Questionários |
+
+`{ano}` é a edição (a mesma do prefixo `ceb2025_…`); sem ano conhecido, ele
+some do título. `modos` é a lista dos botões, na ordem, como
+`{ chave = "dicionario", rotulo = "Dicionário de Variáveis" }`; as chaves são
+`conceitos`, `dicionario`, `quadros` e `questionarios`. Os modos do Caderno
+(`conceitos`, `quadros`) somem quando o material não tem Caderno
+(`tem_caderno` do módulo de PDF), e todo modo some se a sua fonte vier vazia.
+
 ## `pesquisas/educacao_superior.toml`
 
 O perfil do Censo da Educação Superior ([decisoes.md](decisoes.md) D18),
@@ -183,6 +205,7 @@ Censo Escolar.
 |---|---|
 | `[tabelas.*]` | `ies` F1, `local_oferta` F2, `biblioteca` F3, `laboratorio` F4, `curso` F5, `docente` F6, `aluno` F7; sem questionário e sem seção do Caderno |
 | `[textos] prefixo_edicao` | `ces` |
+| `[textos.censo_html]` | títulos e modos do guia da Educação Superior (tabela acima) |
 | `[dicionario] saida_completa` | `true` |
 | `[acrescentar.identificacao] tokens_ruido` | `superior`, `sup`, `ed`, `censup`, `cadastro` |
 

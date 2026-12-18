@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from censo_etl.configuracao import EDUCACAO_SUPERIOR, ESCOLAR, ativa
-from censo_etl.dominio.edicao import base_saida_de_aba, detectar_pesquisa
+from censo_etl.dominio.edicao import base_saida_de_aba
 from censo_etl.dominio.modelos import DiagnosticoAba, TabelaDicionario, Variavel
 from censo_etl.dominio.tabelas import chaves, por_chave, primeiro_fid_novo
 from censo_etl.erros import EntradaInvalida
@@ -559,12 +559,11 @@ def pesquisa_do_dicionario(fonte) -> str:
 
 
 def detectar_pesquisa_dos_insumos(dicionario, nomes=()) -> str:
-    """A pesquisa pelos nomes (do dicionário, se for caminho, e de `nomes`) e,
-    se eles não disserem que é a Educação Superior, pelo conteúdo do dicionário."""
-    candidatos = [*([dicionario] if isinstance(dicionario, (str, Path)) else []), *nomes]
-    if detectar_pesquisa(candidatos) == EDUCACAO_SUPERIOR:
-        return EDUCACAO_SUPERIOR
-    return pesquisa_do_dicionario(dicionario)
+    """A pesquisa do material: `leitores.material.identificar_material` (o
+    conteúdo do dicionário vale mais que os nomes; ver docs/decisoes.md D19)."""
+    from censo_etl.leitores.material import identificar_material  # material → pdf → configuracao
+
+    return identificar_material(dicionario, nomes).pesquisa
 
 
 def tabelas_do_dicionario(fonte) -> list[str]:

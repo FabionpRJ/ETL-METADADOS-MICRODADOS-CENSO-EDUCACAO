@@ -22,12 +22,13 @@ import censo_etl.pipeline as pipeline
 from censo_etl.configuracao import ConfiguracaoInvalida
 from censo_etl.configuracao import usar as usar_configuracao
 from censo_etl.dominio.edicao import (
-    EDUCACAO_SUPERIOR,
     detectar_ano_em_cascata,
     prefixo_edicao,
 )
 from censo_etl.erros import EntradaInvalida
-from censo_etl.leitores.dicionario import detectar_pesquisa_dos_insumos, tabelas_em_ordem
+from censo_etl.leitores.dicionario import tabelas_em_ordem
+from censo_etl.leitores.material import identificar_material
+from censo_etl.leitores.pdf.despacho import tratador_para
 from censo_etl.logs import registrar_saida, remover_saida
 from censo_etl.servico import (
     NOME_PACOTE,
@@ -50,6 +51,7 @@ from interface.insumos import (
     ano_previsto,
     configuracao_da_sessao,
     diagnostico,
+    identificacao_prevista,
     materializar,
     pesquisa_prevista,
     preparar,
@@ -212,12 +214,13 @@ def _saida_completa(s: Sessao, cfg) -> bool:
 
 def _opcoes(s: Sessao, entradas: Entradas) -> tuple[bool, bool]:
     gerar_html = ligar("gerar_html", st.checkbox,
-                       "Gerar censo.html (dicionário + Caderno de Conceitos + questionários)",
-                       help="Arquivo HTML autocontido com o dicionário de variáveis das tabelas processadas, "
-                            "o glossário de conceitos e os quadros de referência do Censo.")
+                       "Gerar censo.html (guia dos microdados)",
+                       help="Página autocontida, que funciona sem internet, com o dicionário de variáveis de "
+                            "todas as abas e, quando fornecidos, os conceitos e quadros do Caderno de "
+                            "Conceitos e os questionários.")
     incluir = ligar("incluir_questionarios", st.checkbox, "Incluir questionários (PDF) no censo.html",
                     disabled=not (gerar_html and entradas.tem_questionarios),
-                    help="Adiciona uma aba com as perguntas numeradas extraídas dos questionários em PDF."
+                    help="Adiciona uma parte com as perguntas e campos extraídos dos questionários em PDF."
                     if entradas.tem_questionarios else "Indisponível: nenhum questionário foi fornecido.")
     # Sem questionário não há aba a gerar: travar evita que o painel de
     # cobertura discorde do censo.html produzido.
@@ -266,13 +269,12 @@ def _processar(s: Sessao, entradas: Entradas, tabelas: list[str], gerar_html: bo
             dicionario, caderno, pasta_q, extras = materializar(s, entradas, Path(tmp) / "entrada")
             outros = [caderno, *(sorted(pasta_q.glob("*.pdf")) if pasta_q else []), *extras]
             ano = detectar_ano_em_cascata(dicionario, outros)
-            pesquisa = detectar_pesquisa_dos_insumos(dicionario, extras)
-            cfg = configuracao_da_sessao(s, ano, pesquisa)
+            # O material escolhe o módulo dos PDFs; nada é perguntado ao usuário.
+            identificacao = identificar_material(dicionario, extras)
+            cfg = configuracao_da_sessao(s, ano, identificacao.pesquisa)
             with usar_configuracao(cfg):
                 prefixo = prefixo_edicao(ano)
-            nome_pesquisa = ("Censo da Educação Superior" if pesquisa == EDUCACAO_SUPERIOR
-                             else "Censo Escolar")
-            janela.escrever(f"Pesquisa     : {nome_pesquisa}\n"
+            janela.escrever(f"{identificacao.descricao()}\n"
                             f"Dicionário   : {dicionario.name}\n"
                             f"Questionários: {pasta_q.name if pasta_q else 'não fornecidos'}\n"
                             f"Caderno      : {caderno.name if caderno else 'não fornecido'}\n"
@@ -282,12 +284,13 @@ def _processar(s: Sessao, entradas: Entradas, tabelas: list[str], gerar_html: bo
                             f"Configuração : {', '.join(Path(o).name for o in cfg.origens)}\n"
                             f"Saída        : {'completa' if completa else 'padrão (ETL_1.0)'}")
             resultado = pipeline.gerar_metadados(
-                dicionario, Path(tmp) / "saida", pasta_q, caderno, ano=ano, pesquisa=pesquisa,
+                dicionario, Path(tmp) / "saida", pasta_q, caderno, ano=ano, identificacao=identificacao,
                 tabelas_alvo=tabelas, gerar_html=gerar_html, incluir_questionarios=incluir,
                 saida_completa=True if completa else None,
                 configuracao=cfg, progresso=lambda f, m: avancar(0.05 + 0.9 * f, m))
             with usar_configuracao(cfg):   # o prefixo do aviso é o da pesquisa
-                lacunas = avisos_de_lacunas(ano, caderno is not None, pasta_q is not None)
+                lacunas = avisos_de_lacunas(ano, caderno is not None, pasta_q is not None,
+                                            identificacao.pesquisa)
             avancar(0.97, "Empacotando os metadados...")
             arquivos = artefatos(resultado)
             zip_bytes = zip_de(arquivos)
@@ -375,8 +378,19 @@ def _entradas_e_configuracao(s: Sessao, indicador: _Indicador) -> tuple[Entradas
         st.stop()
 
 
+def _mostrar_material(entradas: Entradas) -> bool:
+    """O material identificado (só informa); aviso se a identificação falhou. True se avisou."""
+    ident = identificacao_prevista(entradas)
+    if ident.aviso:
+        st.warning(f"**{ident.descricao()}.** {ident.aviso}")
+        return True
+    st.info(ident.descricao(), icon=":material/fact_check:")
+    return False
+
+
 def _conferir(s: Sessao, entradas: Entradas, cfg) -> bool:
-    """Reconhecimento do pacote e pendências do assistente. True se algo pede atenção."""
+    """Material, reconhecimento do pacote e pendências do assistente. True se algo pede atenção."""
+    avisou = _mostrar_material(entradas)
     rec = reconhecimento(s, entradas, cfg)
     if rec:
         mostrar_reconhecimento(rec)
@@ -386,7 +400,7 @@ def _conferir(s: Sessao, entradas: Entradas, cfg) -> bool:
                 "estrutura nova (aba sem correspondente, coluna renomeada, notação nova…). Resolva-as no "
                 "Assistente, que gera um perfil para este processamento.")
         st.page_link(PAGINA_ASSISTENTE, label="Abrir o Assistente de nova edição", icon=":material/auto_fix_high:")
-    return bool((rec and rec.alertas) or pendencias)
+    return bool(avisou or (rec and rec.alertas) or pendencias)
 
 
 def tela() -> None:
@@ -409,7 +423,9 @@ def tela() -> None:
     tabelas = _escolher_tabelas(s, entradas, cfg)
     gerar_html, incluir = _opcoes(s, entradas)
     completa = _saida_completa(s, cfg)
-    painel_cobertura(entradas.tem_caderno, entradas.tem_questionarios)
+    material = tratador_para(cfg.pesquisa)
+    painel_cobertura(entradas.tem_caderno, entradas.tem_questionarios,
+                     material_tem_caderno=material.tem_caderno, material=material.nome)
     st.caption("⏱ " + texto_estimativa(entradas.tem_caderno, entradas.tem_questionarios))
 
     # Mudar arquivo ou opção descarta o resultado anterior.

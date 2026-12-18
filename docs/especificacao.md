@@ -180,7 +180,7 @@ ceb2025_microdados_tabela_de_gestor_import_metadata_editor.json
 | Artefato | Nome | Gerado pelo serviço |
 |---|---|---|
 | metadados | `ceb2025_microdados_tabela_<base>_import_metadata_editor.json` | sim |
-| glossário | `ceb2025_censo.html` | sim |
+| guia dos microdados | `ceb2025_censo.html` | sim |
 | auditoria | `ceb2025_relatorio_casamento.csv` | sim |
 | dados | `ceb2025_microdados_tabela_<base>.sav` | não — só declarado em `datafile.file_name` |
 
@@ -250,8 +250,8 @@ Duas leituras do mesmo PDF, cada uma com seu cache (§8):
 
 | Leitura | Módulo | Estrutura | Alimenta |
 |---|---|---|---|
-| por seção | `leitores/pdf/caderno_secoes.py` | blocos CONCEITOS/ORIENTAÇÕES das seções escola, turma, pessoa física | `var_txt`, `var_qstn_ivuinstr` |
-| por conceito | `leitores/pdf/caderno_conceitos.py` + `caderno_quadros.py` | conceitos com seção, definição, categorias e destaques (pela tipografia); 6 quadros de referência | `censo.html`, `var_concept` |
+| por seção | `leitores/pdf/ceb/caderno_secoes.py` | blocos CONCEITOS/ORIENTAÇÕES das seções escola, turma, pessoa física | `var_txt`, `var_qstn_ivuinstr` |
+| por conceito | `leitores/pdf/ceb/caderno_conceitos.py` + `caderno_quadros.py` | conceitos com seção, definição, categorias e destaques (pela tipografia); 6 quadros de referência | `censo.html`, `var_concept` |
 
 Cada tabela casa com as seções do Caderno que lhe correspondem (escola →
 escola; matrícula, docente, gestor → pessoa física; turma, curso técnico →
@@ -259,7 +259,7 @@ turma). Falha na extração é graciosa: segue sem Caderno, com aviso.
 
 ### 6.2 Questionários
 
-`leitores/pdf/questionarios.py` devolve `[{"numero", "texto"}]`:
+`leitores/pdf/ceb/questionarios.py` devolve `[{"numero", "texto"}]`:
 
 - Questões numeradas (`1 - Nome completo`), descartando texto ilegível e linhas
   com várias questões mescladas.
@@ -268,6 +268,18 @@ turma). Falha na extração é graciosa: segue sem Caderno, com aviso.
   substantivas. `numero` fica vazio. (Turma rende 16 rótulos.)
 - Nada extraído → aviso.
 - A leitura é memorizada por caminho (o PDF de Turma serve três usos).
+
+**Censo da Educação Superior** (D19): `leitores/pdf/ces/questionarios.py`
+devolve o mesmo `[{"numero", "texto"}]` para os formulários do Anexo II
+("MÓDULO IES/CURSO/DOCENTE/ALUNO"), que não numeram e põem dois rótulos por
+linha. Alternativa é o trecho com marcador (círculo) logo à esquerda; caem
+fora cabeçalho de página, título de seção em negrito ou caixa alta, texto
+sobreposto e fragmentos; rótulo em duas linhas é juntado. `numero` fica vazio.
+O formulário de IES serve IES, Local de Oferta, Biblioteca e Laboratório. A
+Educação Superior não tem Caderno: os campos dele não se aplicam e não há
+aviso de ausência. Qual leitor roda é decidido por
+`leitores/pdf/despacho.py` a partir do material identificado
+(`leitores/material.py`).
 
 ### 6.3 Casamentos
 
@@ -379,10 +391,10 @@ byte a byte o do ETL_1.0.
 
 ### 7.4 censo.html
 
-Página autocontida (template em `censo_etl/saidas/templates/censo_template.html`,
-o mesmo do ETL_1.0, sem mudança — [decisoes.md](decisoes.md) D14). Os
-dados vão em `<script id="app-data" type="application/json">`, com `</`
-escapado:
+Guia dos microdados: página autocontida e sem rede (template em
+`censo_etl/saidas/templates/censo_template.html`, novo no 2.0 —
+[decisoes.md](decisoes.md) D20, que substitui D14). Os dados vão em
+`<script id="app-data" type="application/json">`, com `</` escapado:
 
 | Chave | Item | Origem |
 |---|---|---|
@@ -390,16 +402,32 @@ escapado:
 | `quadros` | `id`, `titulo`, `cols`, `labels`, `rows` | Caderno (anexos) |
 | `questionarios` | `id`, `titulo`, `perguntas` | PDFs, um por arquivo (Turma aparece uma vez) |
 | `dicionario` | `id`, `titulo`, `fonte`, `variaveis` | dicionário (todas as abas) |
+| `meta` | `pesquisa`, `nome_curto`, `ano`, `titulo`, `subtitulo`, `fonte`, `unidade`, `gerado_em`, `versao_etl`, `contagens`, `valores_especiais` | configuração e contagens (sempre a última chave) |
 
-Cada modo da página só aparece se sua fonte veio preenchida; a página abre no
-primeiro disponível.
+As quatro primeiras chaves são idênticas às do ETL_1.0 com a configuração
+padrão (a paridade compara só elas: `tests/comparacao.py:comparar_app_data`).
+`meta.contagens` tem `tabelas`, `variaveis`, `conceitos`, `quadros`,
+`questionarios` e `perguntas`; `meta.valores_especiais`, os códigos especiais
+achados nas categorias (pelo rótulo, como em D1), um por código, e o
+"(.) Não aplicável", para a legenda da página inicial; `meta.ligacoes`, os
+questionários de cada tabela e o conceito casado a cada variável (o mesmo de
+`var_concept`). `gerado_em` respeita `SOURCE_DATE_EPOCH`.
+
+Cada modo da página só aparece se sua fonte veio preenchida; a página abre em
+"Sobre este guia" (fontes, um cartão por tabela, como ler uma variável e a
+legenda dos valores especiais). O endereço guarda modo, aba, variável, busca e
+filtros (`#dicionario/aluno/TP_COR_RACA`, `#dicionario/aluno?q=cor&tipo=Num`),
+então um link leva direto ao mesmo ponto. O dicionário desenha só a tabela
+ativa, em lotes de 150 cartões, e monta o corpo de cada cartão na primeira vez
+que ele abre; a busca ignora acentos e espera 150 ms depois da última tecla.
+A página não carrega nada da rede: fontes do sistema, sem `@import` nem link
+externo.
 
 Na saída completa, `notas` de cada variável traz também a observação, os
 textos fora das colunas, os destaques e as outras marcações da matriz
 (`universo` traz os anos exatos), e cada tabela ganha a chave `notas` (as
-mesmas de `datafile.notes`). No Censo da Educação Superior, os textos fixos do
-template que nomeiam o Censo Escolar (título, cabeçalho, rodapé) são trocados
-na gravação (`censo_html._TEXTOS_EDUCACAO_SUPERIOR`).
+mesmas de `datafile.notes`). Título, subtítulo, fonte e botões de modo vêm de
+`[textos.censo_html]` ([configuracao.md](configuracao.md)), por pesquisa.
 
 ### 7.5 Avisos por tabela
 
@@ -492,8 +520,10 @@ os destaques saem de `var_qstn_ivuinstr`) ou a orientação de preenchimento
 (sai de `var_qstn_ivuinstr`). Rejeitar só remove; nada é posto no lugar.
 
 **Aplicar revisão ao pacote** regera, em memória e sempre a partir do
-resultado original, os JSONs e o relatório (com a coluna `revisao`, §7.3); o
-`censo.html` não muda (ele não traz casamentos). As rejeições podem ser
+resultado original, os JSONs e o relatório (com a coluna `revisao`, §7.3). O
+`censo.html` só muda se houver conceito rejeitado: ele sai do cartão da
+variável (`meta.ligacoes.conceitos`; `saidas/censo_html.py:retirar_conceitos`),
+e os quatro blocos de dados continuam byte a byte os mesmos. As rejeições podem ser
 baixadas e retomadas como `revisao_casamentos.json`:
 
 ```json

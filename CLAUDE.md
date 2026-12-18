@@ -27,6 +27,19 @@ de paridade: `.referencia/saida/` (gerar com
 
 - `censo_etl/` — núcleo. `pipeline.gerar_metadados` orquestra; camadas em
   `dominio/`, `insumos/`, `leitores/`, `enriquecimento/`, `saidas/`, `analise/`.
+- `censo_etl/leitores/pdf/` — **um módulo por tipo de material** (D19). O
+  material é identificado sozinho (`leitores/material.py`: `--pesquisa` >
+  conteúdo do dicionário > nomes > Censo Escolar com aviso) e o despacho
+  escolhe o módulo:
+
+  ```
+  identificar_material ─► despacho.tratador_para ─┬─► ceb/  Caderno + questionários numerados
+                                                  └─► ces/  formulários "MÓDULO", sem Caderno
+                                contrato.py (Questao, FontesCaderno) ─► casamento ─► saídas
+  ```
+
+  `comum/` só tem o que é igual nos dois. Material novo = pasta nova com um
+  `TRATADOR` + uma linha em `despacho.py` (receita 12 do guia de manutenção).
 - `config/*.toml` — conhecimento de domínio (tabelas, palavras, marcadores,
   limiares, textos). `config/edicoes/<ano>.toml` = perfil de uma edição.
 - `interface/` — Streamlit. `telas/` desenha; `estado.py` é o único que toca
@@ -43,8 +56,9 @@ de paridade: `.referencia/saida/` (gerar com
 
 ## Armadilhas críticas (já custaram caro — ver docs/historico.md)
 
-1. **Paridade.** A saída (JSONs, relatório, censo.html) tem de ser idêntica,
-   byte a byte, à do ETL_1.0 com a configuração padrão. Qualquer diferença em
+1. **Paridade.** A saída (JSONs, relatório e o bloco app-data do censo.html,
+   sem a chave `meta`) tem de ser idêntica, byte a byte, à do ETL_1.0 com a
+   configuração padrão; o HTML em volta do app-data é livre (D20). Qualquer diferença em
    `pytest -m lento` é bug até prova em contrário — pergunte antes de aceitar.
    Diferença intencional nova: registre em `tests/comparacao.py` e em
    `docs/historico.md`.
@@ -61,7 +75,13 @@ de paridade: `.referencia/saida/` (gerar com
    núcleo ou `censo_etl/servico.py`.
 7. **Widgets perdem estado ao trocar de página.** Guarde arquivos e escolhas em
    `interface/estado.Sessao` e semeie o widget com `ligar(...)`.
-8. **Decisões de domínio (docs/decisoes.md D1–D17) não se mudam** sem o dono do
+8. **Módulos de PDF separados.** Nada do Censo da Educação Superior em
+   `leitores/pdf/ceb/`, nada do Censo Escolar em `ces/`; `if pesquisa == …`
+   no pipeline ou na interface é sinal de que falta um campo no contrato
+   (`tem_caderno`, `nome`). Mexeu em `ceb/`? A paridade (`pytest -m lento`) é
+   a prova. Testes com o pacote real da Educação Superior pedem
+   `CENSO_ETL_INSUMOS_CES` (pasta extraída).
+9. **Decisões de domínio (docs/decisoes.md D1–D20) não se mudam** sem o dono do
    projeto. As pendentes estão listadas no fim desse arquivo.
 
 ## Convenções

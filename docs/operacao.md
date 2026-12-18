@@ -58,10 +58,12 @@ questionários, recorte de 2 tabelas, sem HTML, HTML sem questionários, cache
 reaproveitado) em cada pacote: `ceb2025_CSV.zip`, `microdados_censo_escolar_2022.zip`,
 `…2023.zip`, `…2024.zip` e a pasta `ETL_1.0/OUTROS/microdados_censo_escolar_2025`
 (convenção "Anexos"). `pytest -m lento` roda os mesmos cenários com o 2.0 e
-compara: JSONs e `app-data` do censo.html como objeto **e em bytes**,
-relatório em bytes, caches pelo conteúdo e todos os avisos da referência. As
-duas diferenças intencionais (avisos que agora apontam para `config/` e as
-chaves de bastidor do cache) estão listadas em `tests/comparacao.py`. Para
+compara: JSONs e o `app-data` do censo.html (sem a chave `meta`; o HTML em
+volta é livre desde a D20) como objeto **e em bytes**, relatório em bytes,
+caches pelo conteúdo e todos os avisos da referência. As diferenças
+intencionais (avisos que agora apontam para `config/`, as chaves de bastidor
+do cache e o template novo do censo.html) estão listadas em
+`tests/comparacao.py`. Para
 comparar duas pastas à mão: `python tests/comparacao.py <referência> <nova>`.
 
 ### Verificação no navegador (antes de cada release)

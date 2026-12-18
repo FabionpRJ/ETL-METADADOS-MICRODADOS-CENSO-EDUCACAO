@@ -20,10 +20,10 @@ from censo_etl.insumos.pacote import (
     inspecionar_zip,
     ler_membro_zip,
     listar_zip,
-    localizar_insumos,
     primeira_linha_zip,
 )
-from censo_etl.leitores.dicionario import AbaDescoberta, abas_do_dicionario, detectar_pesquisa_dos_insumos
+from censo_etl.leitores.dicionario import AbaDescoberta, abas_do_dicionario
+from censo_etl.leitores.material import Identificacao, identificar_material, localizar_insumos_do_material
 from interface.estado import MODO_ZIP, ArquivoEnviado, Sessao
 
 _MEMO: dict[str, object] = {}   # por processo; chaves incluem a impressão dos arquivos
@@ -70,6 +70,7 @@ def preparar(s: Sessao) -> Entradas | None:
             raise EntradaInvalida("Nenhum dicionário encontrado dentro do zip. É esperado um `.xlsx` com "
                                   "'dicionário' no nome — ou, na falta dele, um único `.xlsx` no pacote.")
         conteudo = memo(f"dic:{s.zip.impressao}", lambda: ler_membro_zip(s.zip.arquivo(), info.dicionario))
+        info = _classificar_com_perfil(s, info, conteudo)
         return Entradas(MODO_ZIP, conteudo, info.dicionario, s.zip, info,
                         tem_caderno=bool(info.caderno), tem_questionarios=bool(info.questionarios),
                         outros_nomes=tuple(n for n in (info.caderno, *info.questionarios, s.zip.nome) if n))
@@ -82,16 +83,35 @@ def preparar(s: Sessao) -> Entradas | None:
                     outros_nomes=tuple(a.nome for a in (caderno, *questionarios) if a))
 
 
+def _classificar_com_perfil(s: Sessao, info: NomesClassificados, conteudo: bytes) -> NomesClassificados:
+    """O zip classificado com o perfil do material: os questionários de cada
+    censo têm nomes próprios. No material da configuração padrão, o mesmo `info`."""
+    ident = memo(f"ident:{s.zip.impressao}",
+                 lambda: identificar_material(conteudo, [s.zip.nome, info.dicionario]))
+    if ident.pesquisa == configuracao.ativa().pesquisa:
+        return info
+
+    def calcular():
+        with configuracao.usar(configuracao.padrao_da_pesquisa(ident.pesquisa)):
+            return inspecionar_zip(s.zip.arquivo())
+    return memo(f"info:{ident.pesquisa}:{s.zip.impressao}", calcular)
+
+
 def ano_previsto(entradas: Entradas) -> str | None:
     """Ano pela cascata do 1.0, só pelos nomes (o processamento confirma)."""
     return detectar_ano_em_cascata(Path(entradas.nome_dicionario), [Path(n) for n in entradas.outros_nomes])
 
 
-def pesquisa_prevista(entradas: Entradas) -> str:
-    """Censo Escolar ou da Educação Superior: pelos nomes e, se eles não disserem,
-    pelo conteúdo do dicionário (memorizado)."""
-    return memo(f"pesq:{entradas.impressao}", lambda: detectar_pesquisa_dos_insumos(
+def identificacao_prevista(entradas: Entradas) -> Identificacao:
+    """Qual censo publicou o material (`leitores.material`: conteúdo do
+    dicionário, depois os nomes), memorizado. Só informa: nada pede ao usuário."""
+    return memo(f"ident-prev:{entradas.impressao}", lambda: identificar_material(
         entradas.dicionario_bytes, [entradas.nome_dicionario, *entradas.outros_nomes]))
+
+
+def pesquisa_prevista(entradas: Entradas) -> str:
+    """A pesquisa de `identificacao_prevista`."""
+    return identificacao_prevista(entradas).pesquisa
 
 
 def configuracao_da_sessao(s: Sessao, ano: str | None, pesquisa: str = ESCOLAR) -> configuracao.Configuracao:
@@ -150,8 +170,9 @@ def materializar(s: Sessao, entradas: Entradas, pasta: Path) -> tuple[Path, Path
     """(dicionário, caderno, pasta de questionários, nomes extras para o ano)."""
     if entradas.zip:
         extrair_insumos_zip(entradas.zip.arquivo(), pasta)
-        # Nada depende do nome das pastas do INEP: são deduzidas dos arquivos.
-        achados = localizar_insumos(pasta)
+        # Nada depende do nome das pastas do INEP: são deduzidas dos arquivos,
+        # com o perfil do material (os questionários de cada censo têm nomes próprios).
+        achados, _ = localizar_insumos_do_material(pasta, [entradas.zip.nome])
         if achados.dicionario is None:
             raise EntradaInvalida("Dicionário .xlsx não encontrado dentro do zip.")
         return achados.dicionario, achados.caderno, achados.pasta_questionarios, [Path(entradas.zip.nome)]

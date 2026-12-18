@@ -4,6 +4,7 @@ Layout das duas pastas: `<pacote>/<cenário>/<arquivos>`, como gravado por
 `scripts/rodar_cenarios.py`. JSONs e app-data do censo.html como objeto
 (inclusive ordem das chaves) e em bytes; relatório em bytes; caches só em
 `dados`; logs só pelos avisos (todo aviso da referência tem de aparecer).
+Do censo.html, só o app-data conta, sem a chave `meta` (docs/decisoes.md D20).
 
     python tests/comparacao.py <pasta_referencia> <pasta_nova>
 """
@@ -25,6 +26,11 @@ AVISOS_REESCRITOS = (
 # 2. O cache do Caderno guarda, além do que vai para o JSON, o título e a
 #    pontuação de cada casamento (chaves com "_" inicial), para a revisão.
 CHAVES_DE_BASTIDOR = ("_titulo_definicao", "_pontos_definicao", "_titulo_orientacao", "_pontos_orientacao")
+# 3. O censo.html tem template novo (docs/decisoes.md D20): o HTML em volta do
+#    app-data não é comparado, e a chave `meta` do app-data (títulos, data de
+#    geração, versão, contagens) é ignorada — muda a cada execução. O resto do
+#    app-data continua igual ao do 1.0, como objeto e em bytes.
+CHAVES_HTML_IGNORADAS = ("meta",)
 
 
 def sem_bastidor(dados):
@@ -62,6 +68,36 @@ def primeira_diferenca(a, b, caminho="$"):
     elif a != b:
         return f"{caminho}: {str(a)[:120]!r} × {str(b)[:120]!r}"
     return None
+
+
+def app_data(html: str) -> tuple[str, dict] | None:
+    """O texto cru do bloco app-data e o objeto que ele guarda."""
+    if not (m := APP.search(html)):
+        return None
+    return m.group(2), json.loads(m.group(2).replace("<\\/", "</"))
+
+
+def serializar_app_data(dados: dict) -> str:
+    """Como `censo_etl.saidas.censo_html` grava o app-data."""
+    return json.dumps(dados, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+
+def comparar_app_data(html_ref: str, html_nova: str) -> list[str]:
+    """Só o app-data, sem `CHAVES_HTML_IGNORADAS`, como objeto e em bytes."""
+    ref, nova = app_data(html_ref), app_data(html_nova)
+    if ref is None or nova is None:
+        return [f"bloco app-data ausente na {'referência' if ref is None else 'nova'}"]
+    (texto_ref, da), (texto_nova, db) = ref, nova
+    da = {k: v for k, v in da.items() if k not in CHAVES_HTML_IGNORADAS}
+    db = {k: v for k, v in db.items() if k not in CHAVES_HTML_IGNORADAS}
+    if (d := primeira_diferenca(da, db)):
+        return [f"app-data {d}"]
+    # As chaves ignoradas vêm depois das comparadas: o texto cru começa com o
+    # app-data sem elas (menos o "}" final), byte a byte.
+    inicio = serializar_app_data(da)[:-1]
+    if not (texto_ref.startswith(inicio) and texto_nova.startswith(inicio)):
+        return ["bytes do app-data diferem (objeto igual)"]
+    return []
 
 
 def avisos(texto: str) -> list[str]:
@@ -118,16 +154,7 @@ def comparar_pacote(ref: Path, nova: Path, somente: set[str] | None = None) -> l
                 if (d := primeira_diferenca(ja, jb)):
                     problemas.append(f"{rot}: {d}")
             elif nome.endswith(".html"):
-                ta, tb = a.read_text(), b.read_text()
-                ma, mb = APP.search(ta), APP.search(tb)
-                da = json.loads(ma.group(2).replace("<\\/", "</"))
-                db = json.loads(mb.group(2).replace("<\\/", "</"))
-                if (d := primeira_diferenca(da, db)):
-                    problemas.append(f"{rot}: app-data {d}")
-                if APP.sub("", ta) != APP.sub("", tb):
-                    problemas.append(f"{rot}: HTML fora do app-data difere")
-                elif ta != tb:
-                    problemas.append(f"{rot}: bytes do app-data diferem (objeto igual)")
+                problemas += [f"{rot}: {p}" for p in comparar_app_data(a.read_text(), b.read_text())]
             elif a.read_bytes() != b.read_bytes():
                 la, lb = a.read_text(encoding="utf-8-sig").splitlines(), b.read_text(encoding="utf-8-sig").splitlines()
                 i = next((i for i, (x, y) in enumerate(zip(la, lb, strict=False)) if x != y), min(len(la), len(lb)))

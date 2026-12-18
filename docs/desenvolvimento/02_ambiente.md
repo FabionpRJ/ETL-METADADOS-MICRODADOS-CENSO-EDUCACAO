@@ -59,20 +59,18 @@ A referência de paridade é a saída do código do ETL_1.0, gravada uma vez em
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python scripts/rodar_cenarios.py ../ETL_1.0 .referencia/saida
-pytest -m lento        # compara o 2.0 com ela (~10 min)
-pytest -m insumos      # outros testes com os pacotes reais
 ```
 
 `PYTHONDONTWRITEBYTECODE=1` evita criar `__pycache__` dentro do ETL_1.0, que é
-somente leitura. Sem insumos ou sem referência, esses testes são **pulados**
-com o motivo — não falham.
+somente leitura. Sem insumos ou sem referência, os testes `lento` e `insumos`
+são **pulados** com o motivo — não falham. O que cada um compara e como rodar
+estão em [operacao.md](../operacao.md#paridade-com-o-etl_10).
 
 ## 6. Verificação no navegador (antes de release)
 
-```bash
-pip install selenium                      # fora de requirements-dev.txt de propósito
-python scripts/verificar_navegador.py     # sobe o app, envia o ZIP de 2025, baixa e compara
-```
+Precisa do `selenium` (fora de `requirements-dev.txt` de propósito); o
+comando e o que ele confere estão em
+[operacao.md](../operacao.md#verificação-no-navegador-antes-de-cada-release).
 
 ## 7. Configuração do editor
 
